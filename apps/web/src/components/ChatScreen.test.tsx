@@ -166,5 +166,6 @@ describe('ChatScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Chat$/i }));
     expect(await screen.findByRole('heading', { name: /AirWise Assistant/i })).toBeTruthy();
     expect(screen.getByText('If this is an emergency, call 112.')).toBeTruthy();
+    expect(screen.getByText(/Prototype, not medical advice/i)).toBeTruthy();
   });
 });

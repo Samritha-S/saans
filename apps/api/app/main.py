@@ -16,6 +16,7 @@ from app.calculator.router import summary_router
 from app.core.config import get_settings, validate_security_config
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, get_logger, request_id_ctx
+from app.demo_reset import demo_router
 from app.planner.router import router as plan_router
 from app.profile.router import consents_router, profile_router
 
@@ -66,6 +67,7 @@ def create_app() -> FastAPI:
     app.include_router(plan_router)
     app.include_router(chat_router)
     app.include_router(alerts_router)
+    app.include_router(demo_router)
 
     @app.middleware("http")
     async def request_context_middleware(

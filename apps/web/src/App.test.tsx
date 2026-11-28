@@ -110,6 +110,7 @@ describe('AirWise Web App', () => {
     expect(screen.getByRole('heading', { name: 'AirWise' })).toBeTruthy();
     expect(await screen.findByRole('status', { name: /AQI 348, Very Poor/i })).toBeTruthy();
     expect(screen.getByText('If this is an emergency, call 112.')).toBeTruthy();
+    expect(screen.getByText(/Prototype, not medical advice/i)).toBeTruthy();
     expect(screen.getByText(/rough estimate/i)).toBeTruthy();
   });
 
