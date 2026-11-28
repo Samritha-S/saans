@@ -1,0 +1,74 @@
+version: "2026.11.1"
+
+rules:
+  - id: "ventilation_best_window"
+    priority: 10
+    category: "ventilation"
+    time_slot: "{best_window}"
+    title: "Ventilate briefly during the cleanest 2-hour window"
+    min_aqi: 0
+    requires_sensitive: false
+
+  - id: "seal_windows_worst_window"
+    priority: 15
+    category: "ventilation"
+    time_slot: "{worst_window}"
+    title: "Keep windows closed during peak smog hours"
+    min_aqi: 101
+    requires_sensitive: false
+
+  - id: "move_exercise_indoors_sensitive"
+    priority: 5
+    category: "exercise"
+    time_slot: "Morning"
+    title: "Move exercise indoors for sensitive household members"
+    min_aqi: 101
+    requires_sensitive: true
+
+  - id: "move_exercise_indoors_general"
+    priority: 12
+    category: "exercise"
+    time_slot: "Morning"
+    title: "Move vigorous outdoor exercise indoors today"
+    min_aqi: 201
+    requires_sensitive: false
+
+  - id: "school_run_mask_or_car"
+    priority: 8
+    category: "school_run"
+    time_slot: "07:30-08:30"
+    title: "Use a well-fitted N95/FFP2 mask on the school run (ages 2+)"
+    min_aqi: 151
+    requires_child: true
+
+  - id: "commute_shift_metro_or_bus"
+    priority: 20
+    category: "commute"
+    time_slot: "Commute"
+    title: "Switch commute to metro or bus to cut emissions and exposure"
+    min_aqi: 0
+    requires_commute_modes: ["petrol_car", "diesel_car", "two_wheeler"]
+
+  - id: "run_purifier"
+    priority: 18
+    category: "indoor"
+    time_slot: "Evening-Night"
+    title: "Run air purifier in main living/sleeping room"
+    min_aqi: 101
+    requires_purifier: true
+
+  - id: "low_cost_indoor_cleaning"
+    priority: 25
+    category: "indoor"
+    time_slot: "Daytime"
+    title: "Wet-mop floors instead of dry sweeping and run kitchen exhaust while cooking"
+    min_aqi: 51
+    requires_sensitive: false
+
+  - id: "avoid_indoor_smoke"
+    priority: 30
+    category: "indoor"
+    time_slot: "All day"
+    title: "Avoid incense, candles, and mosquito coils indoors"
+    min_aqi: 101
+    requires_sensitive: false

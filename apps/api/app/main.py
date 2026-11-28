@@ -1,0 +1,98 @@
+import time
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+from app.air_quality.router import router as air_quality_router
+from app.auth.router import router as auth_router
+from app.calculator.router import router as impact_router
+from app.core.config import get_settings, validate_security_config
+from app.core.errors import register_exception_handlers
+from app.core.logging import configure_logging, get_logger, request_id_ctx
+from app.planner.router import router as plan_router
+from app.profile.router import consents_router, profile_router
+
+settings = get_settings()
+configure_logging(settings.log_level)
+logger = get_logger(__name__)
+
+
+class HealthResponse(BaseModel):
+    """Health check response schema."""
+
+    status: str
+    service: str
+    version: str
+    environment: str
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    validate_security_config(get_settings())
+    yield
+
+
+def create_app() -> FastAPI:
+    """Create and configure the FastAPI application."""
+    app = FastAPI(
+        title=settings.app_name,
+        version=settings.app_version,
+        docs_url="/docs" if settings.app_env != "production" else None,
+        redoc_url=None,
+        lifespan=_lifespan,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    register_exception_handlers(app)
+    app.include_router(air_quality_router)
+    app.include_router(auth_router)
+    app.include_router(consents_router)
+    app.include_router(profile_router)
+    app.include_router(impact_router)
+    app.include_router(plan_router)
+
+    @app.middleware("http")
+    async def request_context_middleware(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+        token = request_id_ctx.set(req_id)
+        start = time.perf_counter()
+        try:
+            response = await call_next(request)
+        finally:
+            duration_ms = round((time.perf_counter() - start) * 1000, 2)
+            logger.info(
+                "http_request",
+                method=request.method,
+                path=request.url.path,
+                duration_ms=duration_ms,
+            )
+            request_id_ctx.reset(token)
+        response.headers["X-Request-ID"] = req_id
+        return response
+
+    @app.get("/health", response_model=HealthResponse, tags=["system"])
+    async def health() -> HealthResponse:
+        return HealthResponse(
+            status="ok",
+            service=settings.app_name,
+            version=settings.app_version,
+            environment=settings.app_env,
+        )
+
+    return app
+
+
+app = create_app()

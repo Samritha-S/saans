@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "parameter": { "name": "pm25" },
+      "value": 185.0,
+      "datetime": { "utc": "2026-11-28T11:30:00Z" }
+    },
+    {
+      "parameter": { "name": "pm10" },
+      "value": 310.0,
+      "datetime": { "utc": "2026-11-28T11:30:00Z" }
+    },
+    {
+      "parameter": { "name": "no2" },
+      "value": 64.0,
+      "datetime": { "utc": "2026-11-28T11:30:00Z" }
+    },
+    {
+      "parameter": { "name": "co" },
+      "value": 1800.0,
+      "datetime": { "utc": "2026-11-28T11:30:00Z" }
+    }
+  ]
+}

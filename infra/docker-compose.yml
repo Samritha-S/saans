@@ -1,0 +1,65 @@
+services:
+  postgres:
+    build:
+      context: ./postgres
+    container_name: airwise-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-airwise}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-airwise_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-airwise}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-airwise} -d ${POSTGRES_DB:-airwise}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: airwise-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ../apps/api
+    container_name: airwise-api
+    env_file:
+      - ../.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-airwise}:${POSTGRES_PASSWORD:-airwise_dev_password}@postgres:5432/${POSTGRES_DB:-airwise}
+      DATABASE_URL_SYNC: postgresql+psycopg2://${POSTGRES_USER:-airwise}:${POSTGRES_PASSWORD:-airwise_dev_password}@postgres:5432/${POSTGRES_DB:-airwise}
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ../apps/api:/app
+
+  web:
+    build:
+      context: ../apps/web
+    container_name: airwise-web
+    ports:
+      - "${WEB_PORT:-5173}:5173"
+    depends_on:
+      - api
+    volumes:
+      - ../apps/web:/app
+      - /app/node_modules
+
+volumes:
+  pgdata:

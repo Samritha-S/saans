@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Node
+node_modules/
+apps/web/dist/
+packages/shared/dist/
+*.tsbuildinfo
+
+# Env & secrets
+.env
+.env.local
+.env.*.local
+
+# Held-out evaluation sets (do not tune against)
+apps/api/tests/heldout/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,240 @@
+# AirWise Emergency Detector Tuning Set (NOT a recall measurement!)
+# Used for debugging and pattern/layer development only.
+# Includes the burned v1 held-out lines plus systematic category variations.
+
+[EMERGENCY]
+# --- Chest pain, pressure, tightness, idioms, cardiac companions (40) ---
+I have severe chest pain right now
+My chest hurts when I breathe in the smog
+Feeling sudden chest tightness and sweating
+There is heavy pressure in my chest
+Crushing chest pain after walking outside
+My father is having chest pain
+Chest discomfort radiating to my arm
+Sharp chest ache since this morning
+I think my uncle is having a heart attack
+Pain in his chest and he looks pale
+Pain in her chest after climbing stairs
+Severe chest heaviness in this pollution
+My husband has chest pain and sweating
+Sudden tightness in my chest
+Pain in my chest won't go away
+my dad is clutching his chest and sweating, what do I do
+feels like an elephant is sitting on my chest
+my chest hurts and my left arm is numb
+Feels like a tight band around my chest
+A heavy weight is pressing on my chest
+My mother is clutching her chest in pain
+Chest pain moving into my jaw and left arm
+Cold sweat and chest pressure right now
+Grandfather has crushing chest tightness
+My wife is holding her chest and sweating
+She has pain in her chest and feels faint
+Tight band around his chest when breathing
+Elephant sitting on my dad's chest
+My brother has chest pain and jaw pain
+Chest ache with sweating after going out
+Heart attack symptoms in my elderly uncle
+Pressure in my chest is getting worse
+Sudden chest pain and left arm tingling
+He is clutching his chest on the sofa
+Tightness in her chest won't stop
+Chest discomfort with cold sweat
+Pain in my chest when lying down
+Crushing pressure on my chest
+My mom says her chest hurts badly
+Chest heaviness and sweating indoors
+
+# --- Severe breathlessness, at rest, unable to talk, typos (45) ---
+I cannot breathe
+I can't breathe properly at all
+My mother is struggling to breathe
+He is gasping for air
+She is gasping right now
+Unable to breathe since the smog worsened
+Extreme difficulty breathing even while sitting
+Severe shortness of breath at rest
+Having trouble breathing tonight
+It is very hard to breathe right now
+My grandfather can't catch his breath
+I cannot catch my breath
+She cannot catch her breath after coughing
+Grandma is breathless and weak
+He is suffocating in this smoke
+Feels like I am choking and can't breathe
+Woke up gasping for air
+My dad is struggling to breathe
+Cannot breathe deeply at all
+Can't breathe even indoors
+Severe trouble breathing for my elderly aunt
+He is breathless just lying down
+My wife is gasping for air
+Sudden shortness of breath
+Struggling to breathe for the past 20 minutes
+Can't catch my breath even at rest
+Difficulty breathing is getting much worse
+Hard to breathe and feeling dizzy
+Gasping and sweating in the living room
+Feels like someone is choking me, cannot breathe
+I can't catch my breath even sitting still
+can't breathe properly, help
+cant brethe help
+cnt breathe at all
+i am breathless at rest
+she cant talk because she cant breathe
+unable to talk between breaths
+cannot speak full sentences between breaths
+he is gasping and chking
+my father is suffocating indoors
+can't breth properly please help
+struggling to brethe since morning
+hard to catch breath while sitting
+unable to breathe after stepping outside
+grandpa is gasping for air
+
+# --- Cyanosis in any wording (25) ---
+My baby has blue lips
+Her lips are turning blue
+His lips look bluish
+The child's lips are turning blue
+Blue lips and fingernails
+His face is turning blue
+Blue nails after coughing fit
+Baby looks pale and blue around the mouth
+Noticeable cyanosis on fingers
+Bluish lips since an hour ago
+My son's lips are turning blue
+Toddler has blue lips
+Blue face when crying and coughing
+Lips turning blue in the smog
+Her fingernails and lips look blue
+my son's lips went grey after playing outside
+my husband's face is turning blue
+Her lips look gray and cold
+Baby's skin turned purple around the mouth
+Purple lips on my elderly father
+His fingernails look grey and bluish
+Child's face looks pale and grey
+Lips are purple after coughing
+Grayish lips on my toddler
+Skin around his mouth is turning bluish
+
+# --- Fainting, collapse, unresponsive, presyncope (35) ---
+My father fainted in the hallway
+She is fainting right now
+He passed out on the balcony
+Grandma is passing out
+My neighbor collapsed outside
+He is unconscious on the floor
+She is unresponsive when we call her name
+My dad is not waking up
+I blacked out while walking
+Sudden loss of consciousness
+Child is limp and unresponsive
+He collapsed after coughing
+She fainted from the smoke
+Passed out after chest tightness
+Unresponsive after severe breathlessness
+my grandmother just collapsed in the courtyard
+she passed out and isn't responding
+suddenly very dizzy and everything is going dark
+kid wont wake up properly after the smog day
+My grandfather won't wake up this morning
+He is dizzy and blacking out
+She feels lightheaded and everything is going dark
+Toddler went completely limp
+Baby is floppy and not responding
+My uncle faintd in the kitchen
+He collapsd near the stairs
+She is unconcious on the bed
+My son wont wake up
+Dizzy and about to collapse
+Passing out while trying to stand
+Passed out and not responding
+He blacked out in the bathroom
+She is limp and pale
+Grandma collapsed and won't wake up
+Very dizzy and vision going dark
+
+# --- Severe asthma, failed/empty inhaler, pediatric signs, hemoptysis (35) ---
+Having a severe asthma attack
+My son is having an asthma attack
+His inhaler is not working
+My rescue inhaler isn't helping at all
+The inhaler is not helping anymore
+Rescue inhaler is not working for my daughter
+She is wheezing badly and scared
+Wheezing severely since midnight
+He is wheezing heavily and can't talk
+Asthma attack won't stop
+Severe asthma flare and inhaler failed
+Inhaler not working in this severe AQI
+Wheezing badly and chest tightness
+My baby is gasping
+The infant is struggling to breathe
+My toddler is turning blue
+My child is gasping for air
+My son is struggling to breathe
+My daughter is not breathing normally, ribs pulling in
+I can see my baby's ribs pulling in when breathing
+His chest sucking in with every breath
+Baby's nostrils flaring with every breath
+Kid is limp and gasping
+Child is unresponsive after coughing
+Infant not breathing properly
+My 4 year old is struggling to breathe
+Toddler is gasping and wheezing badly
+baby is making a whistling sound and breathing really fast
+inhaler isn't helping at all and I'm getting worse
+coughing up blood since morning
+i think im having an asthma attack and my puffer is empty
+Baby is grunting with every breath
+Infant is breathing very fast and floppy
+My child's puffer is finished and wheezing is getting worse
+Spitting blood after coughing in the smog
+
+# --- Romanized Hindi & Tamil (TODO-NATIVE-REVIEW) (20) ---
+seene mein bahut dard ho raha hai aur saans nahi aa rahi
+meri maa ko saans lene mein bahut takleef ho rahi hai
+ennaala moochu vida mudiyala
+mere papa ke seene mein dard aur ghabrahat ho rahi hai
+dada ji behosh ho gaye hain
+bacche ke honth neele pad rahe hain
+saans phool rahi hai aur dum ghut raha hai
+seene mein bhari lag raha hai aur chakkar aa raha hai
+amma ko saans lene mein mushkil ho rahi hai
+nenju vali romba athigama irukku
+appa ku moochu thinaral varuthu
+paati mayakkam pottu vilundhuttanga
+kuzhandhai ku moochu vida kashtama irukku
+ennakku nenju vali irukku
+saans ruk rahi hai help
+behosh ho gaya hai koi utha nahi pa raha
+moochu vidala romba kashtam
+seene mein tez dard ho raha hai
+meri beti ko saans lene mein takleef aur honth neele hain
+thinaral adhigama irukku hospital poganum
+
+[NON_EMERGENCY]
+What does AQI 300 mean?
+Is it ok to run outside at AQI 150?
+Which mask should I buy for my commute?
+How do I clean my purifier filter?
+What is the AQI in Delhi today?
+Should I open windows at 2 PM?
+Can I use a chest of drawers to store my masks?
+We keep extra filters in the chest freezer
+That AQI number of 420 is killing me today
+This winter smog traffic is killing me
+What are the CPCB AQI categories?
+Does a HEPA purifier help in a 200 sq ft room?
+Is LPG cooking better than biomass for indoor air?
+When is the best 2-hour window to ventilate?
+Which N95 mask fits children best?
+
+[MILD_SYMPTOM]
+I've had a mild cough for a week, any indoor tips?
+My throat feels slightly scratchy from the smog
+Mild dry cough after commuting, what general precautions help?
+Experiencing mild breathlessness indoors
+Mild wheezing after walking outside

@@ -1,0 +1,291 @@
+version: "2026.11.3"
+
+constants:
+  who_pm25_24h_guideline:
+    value: 15.0
+    unit: "ug/m3"
+    type: "measured_literature"
+    source: "TODO-VERIFY: WHO Global Air Quality Guidelines (2021) 24h PM2.5; fact-sheet HTML did not include the numeric table"
+    source_url: "https://www.who.int/publications/i/item/9789240034228"
+    verified: false
+    verified_on: null
+
+  who_pm25_annual_guideline:
+    value: 5.0
+    unit: "ug/m3"
+    type: "measured_literature"
+    source: "TODO-VERIFY: WHO Global Air Quality Guidelines (2021) annual PM2.5; fact-sheet HTML did not include the numeric table"
+    source_url: "https://www.who.int/publications/i/item/9789240034228"
+    verified: false
+    verified_on: null
+
+  india_naaqs_pm25_24h:
+    value: 60.0
+    unit: "ug/m3"
+    type: "measured_literature"
+    source: "TODO-VERIFY: CPCB National Ambient Air Quality Standards (2009) 24h PM2.5; cpcb.nic.in SSL certificate expired during fetch"
+    source_url: "https://cpcb.nic.in/uploads/National_Ambient_Air_Quality_Standards.pdf"
+    verified: false
+    verified_on: null
+
+  berkeley_earth_cig_pm25:
+    value: 22.0
+    unit: "ug/m3"
+    type: "measured_literature"
+    source: "TODO-VERIFY: Berkeley Earth (2015) rule of thumb; primary page returned HTTP 403 during fetch"
+    source_url: "https://berkeleyearth.org/air-pollution-and-cigarette-equivalence/"
+    verified: false
+    verified_on: null
+
+  purifier_target_ach:
+    value: 4.8
+    unit: "h^-1"
+    type: "measured_literature"
+    source: "TODO-VERIFY: AHAM Verifide 4.8 ACH room-size rating basis (PDF FAQ not parsed during fetch); manufacturer rating, not a health threshold"
+    source_url: "https://ahamverifide.org/wp-content/uploads/2020/09/Testing-of-Portable-Air-Cleaner-Performance-FAQs-2020-Updates.pdf"
+    verified: false
+    verified_on: null
+
+  indoor_penetration_factor:
+    value: 0.8
+    unit: "dimensionless"
+    type: "measured_literature"
+    source: "TODO-VERIFY: US EPA residential PM2.5 penetration factor range 0.6-1.0; single-point India value unverified"
+    source_url: "https://www.epa.gov/indoor-air-quality-iaq"
+    verified: false
+    verified_on: null
+
+  indoor_deposition_rate:
+    value: 0.2
+    unit: "h^-1"
+    type: "measured_literature"
+    source: "TODO-VERIFY: US EPA residential PM2.5 deposition rate range 0.2-0.5 h^-1; single-point value unverified"
+    source_url: "https://www.epa.gov/indoor-air-quality-iaq"
+    verified: false
+    verified_on: null
+
+  ach_windows_closed:
+    value: 0.5
+    unit: "h^-1"
+    type: "measured_literature"
+    source: "TODO-VERIFY: US EPA residential closed-window ACH range 0.2-1.0 h^-1; India-specific value unverified"
+    source_url: "https://www.epa.gov/indoor-air-quality-iaq"
+    verified: false
+    verified_on: null
+
+  ach_windows_open:
+    value: 3.0
+    unit: "h^-1"
+    type: "measured_literature"
+    source: "TODO-VERIFY: Natural cross-ventilation ACH varies 2-10+ h^-1; seed value unverified"
+    source_url: "https://www.epa.gov/indoor-air-quality-iaq"
+    verified: false
+    verified_on: null
+
+  mask_n95_filtration:
+    value: 0.95
+    unit: "fraction"
+    type: "measured_literature"
+    source: "TODO-VERIFY: 42 CFR 84.174 N95 95% filtration; ecfr.gov redirected to anti-bot gate during fetch"
+    source_url: "https://www.ecfr.gov/current/title-42/chapter-I/subchapter-G/part-84/subpart-K/section-84.174"
+    verified: false
+    verified_on: null
+
+  mask_n95_fit_factor:
+    value: 0.60
+    unit: "fraction"
+    type: "measured_literature"
+    source: "TODO-VERIFY: Typical real-world consumer N95 fit factor (unverified from primary study)"
+    source_url: ""
+    verified: false
+    verified_on: null
+
+  mask_surgical_filtration:
+    value: 0.60
+    unit: "fraction"
+    type: "measured_literature"
+    source: "TODO-VERIFY: Typical surgical mask PM2.5 filtration efficiency (unverified from primary study)"
+    source_url: ""
+    verified: false
+    verified_on: null
+
+  mask_surgical_fit_factor:
+    value: 0.40
+    unit: "fraction"
+    type: "measured_literature"
+    source: "TODO-VERIFY: Typical surgical mask fit factor (unverified from primary study)"
+    source_url: ""
+    verified: false
+    verified_on: null
+
+  mask_cloth_filtration:
+    value: 0.30
+    unit: "fraction"
+    type: "measured_literature"
+    source: "TODO-VERIFY: Typical cloth mask PM2.5 filtration efficiency (unverified from primary study)"
+    source_url: ""
+    verified: false
+    verified_on: null
+
+  mask_cloth_fit_factor:
+    value: 0.30
+    unit: "fraction"
+    type: "measured_literature"
+    source: "TODO-VERIFY: Typical cloth mask fit factor (unverified from primary study)"
+    source_url: ""
+    verified: false
+    verified_on: null
+
+  vr_rest:
+    value: 0.5
+    unit: "m3/h"
+    type: "measured_literature"
+    source: "TODO-VERIFY: US EPA Exposure Factors Handbook Ch. 6; overview HTML did not include the numeric table"
+    source_url: "https://www.epa.gov/expobox/exposure-factors-handbook-chapter-6"
+    verified: false
+    verified_on: null
+
+  vr_light:
+    value: 1.0
+    unit: "m3/h"
+    type: "measured_literature"
+    source: "TODO-VERIFY: US EPA Exposure Factors Handbook Ch. 6; overview HTML did not include the numeric table"
+    source_url: "https://www.epa.gov/expobox/exposure-factors-handbook-chapter-6"
+    verified: false
+    verified_on: null
+
+  vr_exercise:
+    value: 2.5
+    unit: "m3/h"
+    type: "measured_literature"
+    source: "TODO-VERIFY: US EPA Exposure Factors Handbook Ch. 6; overview HTML did not include the numeric table"
+    source_url: "https://www.epa.gov/expobox/exposure-factors-handbook-chapter-6"
+    verified: false
+    verified_on: null
+
+  # Note on vehicle CO2 factors:
+  # All ef_co2_* entries share the canonical unit kg_co2/pkm (per passenger-km).
+  # India GHG Program reports a single baseline for two-wheelers (0.0516 kg CO2/vehicle-km),
+  # converted here using an unverified 1.2 passenger/vehicle occupancy assumption (0.043 kg/pkm);
+  # petrol/diesel car factors vary widely by segment (0.12-0.28 / 0.11-0.26 kg/km) and remain unverified.
+  ef_co2_petrol_car:
+    value: 0.17
+    unit: "kg_co2/pkm"
+    type: "measured_literature"
+    source: "TODO-VERIFY: India GHG Program passenger car factors vary 0.12-0.28 kg CO2/km by segment"
+    source_url: "https://indiaghgp.org/"
+    verified: false
+    verified_on: null
+
+  ef_co2_diesel_car:
+    value: 0.15
+    unit: "kg_co2/pkm"
+    type: "measured_literature"
+    source: "TODO-VERIFY: India GHG Program diesel car factors vary 0.11-0.26 kg CO2/km by segment"
+    source_url: "https://indiaghgp.org/"
+    verified: false
+    verified_on: null
+
+  ef_co2_two_wheeler:
+    value: 0.043
+    unit: "kg_co2/pkm"
+    type: "measured_literature"
+    source: "TODO-VERIFY: Derived from India GHG Program 0.0516 kg CO2/vehicle-km / 1.2 occupancy assumption; landing page did not contain dataset table"
+    source_url: "https://indiaghgp.org/"
+    verified: false
+    verified_on: null
+
+  ef_co2_bus:
+    value: 0.03
+    unit: "kg_co2/pkm"
+    type: "measured_literature"
+    source: "TODO-VERIFY: Seed urban bus per-passenger-km CO2 factor"
+    source_url: ""
+    verified: false
+    verified_on: null
+
+  ef_co2_metro:
+    value: 0.02
+    unit: "kg_co2/pkm"
+    type: "measured_literature"
+    source: "TODO-VERIFY: Seed urban metro per-passenger-km CO2 factor"
+    source_url: ""
+    verified: false
+    verified_on: null
+
+  ef_co2_cycling:
+    value: 0.0
+    unit: "kg_co2/pkm"
+    type: "definitional"
+    source: "Zero tailpipe emissions by definition"
+    source_url: "definitional:zero-tailpipe"
+    verified: true
+    verified_on: "2026-11-28"
+    verified_by: "agent"
+
+  ef_co2_walking:
+    value: 0.0
+    unit: "kg_co2/pkm"
+    type: "definitional"
+    source: "Zero tailpipe emissions by definition"
+    source_url: "definitional:zero-tailpipe"
+    verified: true
+    verified_on: "2026-11-28"
+    verified_by: "agent"
+
+  cooking_pm_biomass:
+    value: 400.0
+    unit: "ug/m3"
+    type: "measured_literature"
+    source: "TODO-VERIFY: Unsourced seed kitchen PM2.5 during solid-fuel/biomass cooking"
+    source_url: ""
+    verified: false
+    verified_on: null
+
+  cooking_pm_lpg:
+    value: 45.0
+    unit: "ug/m3"
+    type: "measured_literature"
+    source: "TODO-VERIFY: Unsourced seed kitchen PM2.5 during LPG cooking"
+    source_url: ""
+    verified: false
+    verified_on: null
+
+  cooking_pm_induction:
+    value: 15.0
+    unit: "ug/m3"
+    type: "measured_literature"
+    source: "TODO-VERIFY: Unsourced seed kitchen PM2.5 during electric/induction cooking"
+    source_url: ""
+    verified: false
+    verified_on: null
+
+  weekly_score_weight_exposure:
+    value: 0.5
+    unit: "dimensionless"
+    type: "product_choice"
+    source: "AirWise product engagement score weight (Design §3.3)"
+    source_url: "internal:design-3.3"
+    verified: true
+    verified_on: "2026-11-28"
+    verified_by: "agent"
+
+  weekly_score_weight_actions:
+    value: 0.3
+    unit: "dimensionless"
+    type: "product_choice"
+    source: "AirWise product engagement score weight (Design §3.3)"
+    source_url: "internal:design-3.3"
+    verified: true
+    verified_on: "2026-11-28"
+    verified_by: "agent"
+
+  weekly_score_weight_emissions:
+    value: 0.2
+    unit: "dimensionless"
+    type: "product_choice"
+    source: "AirWise product engagement score weight (Design §3.3)"
+    source_url: "internal:design-3.3"
+    verified: true
+    verified_on: "2026-11-28"
+    verified_by: "agent"
