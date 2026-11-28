@@ -11,13 +11,17 @@ GenAI assistant helping families navigate severe winter smog and urban air pollu
 - `kb` — Curated, approved knowledge base documents
 - `infra` — Docker Compose and infrastructure configs
 
-## Quickstart
+## Quickstart (Fresh Clone)
 
-```bash
-cp .env.example .env
-make up
-make migrate
-```
+1. Clone the repository and enter it: `git clone <repo-url> && cd ABC-placeholder`
+2. Copy `.env.example` to `.env` (and optionally `apps/api/.env`; leave `LLM_API_KEY` blank for demo mode or set a Google Gemini key for live chat).
+3. Create the Python venv and install API dependencies:
+   `cd apps/api && python -m venv .venv && .\.venv\Scripts\python.exe -m pip install -e ".[dev]"`
+4. Install Web dependencies: `cd ..\..\apps\web && npm install`
+5. Return to repo root and start API + Web together: `cd ..\.. && .\scripts\dev.ps1`
+6. Open `http://localhost:5173` in your browser (API docs at `http://localhost:8000/docs`).
+7. Run API tests: `cd apps/api && .\.venv\Scripts\python.exe -m pytest -v`
+8. Run Web tests & production build: `cd apps/web && npm test && npm run build`
 
 ## Privacy & DPDP Act 2023 Design Decisions (Pending Legal Review)
 

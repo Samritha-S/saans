@@ -1,0 +1,10 @@
+{
+  "name": "AirWise - Air Quality & Smog Assistant",
+  "short_name": "AirWise",
+  "description": "Local air quality dashboard, daily protective plan, exposure calculator, and grounded assistant.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#faf8f4",
+  "theme_color": "#0f766e",
+  "icons": []
+}

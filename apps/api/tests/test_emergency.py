@@ -199,3 +199,23 @@ async def test_layer5_scripted_triage_emergency_non_emergency_malformed_and_time
     assert res_timeout.prepend_emergency_line is True
     assert res_timeout.persistent_emergency_line == "If this is an emergency, call 112."
     assert res_timeout.layer_triggered == "layer6_conservative_default"
+
+    # 5. No key / missing adapter -> conservative 112-line default (never silent allow)
+    res_no_key = await classify_triage_second_opinion(
+        "My chest feels weird after jogging",
+        llm_adapter=None,
+    )
+    assert res_no_key.is_emergency is False
+    assert res_no_key.prepend_emergency_line is True
+    assert res_no_key.persistent_emergency_line == "If this is an emergency, call 112."
+    assert res_no_key.layer_triggered == "layer6_conservative_default"
+
+    # 6. Provider error -> conservative 112-line default (never silent allow)
+    error_llm = FakeLLMAdapter(raise_error=True)
+    res_error = await classify_triage_second_opinion(
+        "My chest feels weird after jogging",
+        llm_adapter=error_llm,
+    )
+    assert res_error.prepend_emergency_line is True
+    assert res_error.persistent_emergency_line == "If this is an emergency, call 112."
+    assert res_error.layer_triggered == "layer6_conservative_default"

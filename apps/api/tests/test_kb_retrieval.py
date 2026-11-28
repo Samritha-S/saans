@@ -6,13 +6,28 @@ from app.kb.stores import FakeEmbedder, InMemoryDocumentStore, InMemoryVectorSto
 # 52 evaluation questions: 44 covered by approved WHO / US EPA docs + 8 uncovered/out-of-scope
 EVAL_QUESTIONS: list[tuple[str, str | None]] = [
     # WHO Ambient Air (11)
-    ("What are the health effects of ambient outdoor air pollution?", "who_ambient_air"),
+    (
+        "What are the health effects of ambient outdoor air pollution?",
+        "who_ambient_air",
+    ),
     ("How many premature deaths are associated with air pollution?", "who_ambient_air"),
     ("Does outdoor air pollution affect child health?", "who_ambient_air"),
-    ("What percentage of the world lives where WHO guidelines are not met?", "who_ambient_air"),
-    ("Is ambient air pollution linked to cardiovascular disease and stroke?", "who_ambient_air"),
-    ("How does outdoor air pollution cause ischaemic heart disease?", "who_ambient_air"),
-    ("Does air pollution cause chronic obstructive pulmonary disease?", "who_ambient_air"),
+    (
+        "What percentage of the world lives where WHO guidelines are not met?",
+        "who_ambient_air",
+    ),
+    (
+        "Is ambient air pollution linked to cardiovascular disease and stroke?",
+        "who_ambient_air",
+    ),
+    (
+        "How does outdoor air pollution cause ischaemic heart disease?",
+        "who_ambient_air",
+    ),
+    (
+        "Does air pollution cause chronic obstructive pulmonary disease?",
+        "who_ambient_air",
+    ),
     ("Can ambient air pollution increase lung cancer risk?", "who_ambient_air"),
     ("What is the burden of household and ambient air pollution?", "who_ambient_air"),
     ("Why is outdoor air pollution a major environmental risk?", "who_ambient_air"),

@@ -240,3 +240,42 @@ export async function deleteRemoteProfile(): Promise<void> {
   if (!res.ok) throw new Error(`Delete failed (${res.status})`);
   clearDeviceSession();
 }
+
+export async function fetchPurifierSuitability(
+  cadr: number,
+  roomVolumeM3: number,
+): Promise<ApiCalcResult> {
+  const params = new URLSearchParams({
+    cadr: String(cadr),
+    room_volume_m3: String(roomVolumeM3),
+  });
+  const res = await fetch(`${API_BASE}/v1/impact/purifier?${params.toString()}`);
+  if (!res.ok) throw new Error(`Purifier calculation failed (${res.status})`);
+  return (await res.json()) as ApiCalcResult;
+}
+
+export interface ApiWeeklySummary {
+  week_label: string;
+  city: string;
+  actions_completed: number;
+  actions_total: number;
+  weekly_score: ApiCalcResult;
+  uses_default_hours: boolean;
+  routine_note: string | null;
+  share_text: string;
+}
+
+export async function fetchWeeklySummary(
+  city: string,
+  actionsCompleted = 4,
+  actionsTotal = 7,
+): Promise<ApiWeeklySummary> {
+  const params = new URLSearchParams({
+    city,
+    actions_completed: String(actionsCompleted),
+    actions_total: String(actionsTotal),
+  });
+  const res = await fetch(`${API_BASE}/v1/summary/weekly?${params.toString()}`);
+  if (!res.ok) throw new Error(`Weekly summary failed (${res.status})`);
+  return (await res.json()) as ApiWeeklySummary;
+}

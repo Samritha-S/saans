@@ -153,6 +153,12 @@ Tasks are ordered so each phase produces something demoable. Each task lists the
 - [x] **6.3 Prompt assets**
   - System prompt, structured output schema, placeholder substitution (`{{calc:ID}}`) service; version in `/prompts`
   - _Refs: R6, R11, Design §6_
+- [x] **6.4 Knowledge base & hybrid retrieval (in-memory)**
+  - `DocumentStore` / `VectorStore` interfaces with in-memory implementations; `kb/approved/` verbatim institutional docs; `kb/drafts/` excluded
+  - _Refs: R6, Design §3.4_
+- [x] **6.5 Grounded chat endpoint (`POST /v1/chat`, `DELETE /v1/chat/session`)**
+  - SSE streaming, Google Gemini + FakeLLMAdapter, Layer 5 triage, output validator, per-user & global token budgets
+  - _Refs: R6, R12, NFR8_
 
 ### 6B. Daily plan
 - [x] **6.6 Rule engine**
@@ -161,6 +167,11 @@ Tasks are ordered so each phase produces something demoable. Each task lists the
 - [x] **6.8 Plan endpoints (in-memory repository)**
   - `GET /v1/plan/today`, `POST /v1/plan/actions/{id}` behind `PlanRepository` interface (`InMemoryPlanRepository`)
   - _Refs: R7.5, R7.6, NFR8_
+
+### 6C. Alerts (in-memory, no live push delivery yet)
+- [x] **6.10–6.12 Web Push subscribe/unsubscribe, scheduler, and morning briefing**
+  - Profile-aligned thresholds (`100` elevated / `200` general), deduplication, max 3/day cap, quiet hours (`22:00–06:00`), instant unsubscribe, template text only (no LLM, no VAPID sending yet)
+  - _Refs: R5, NFR2_
 
 ---
 
@@ -178,9 +189,32 @@ Tasks are ordered so each phase produces something demoable. Each task lists the
 - [x] **7.4 Today's Plan screen**
   - Timeline, done/skip controls, "Why this matters" expanders with assumptions drawer
   - _Refs: R7, R11.1, R11.6_
+- [x] **7.5 Grounded Chat screen**
+  - Lazy-loaded SSE chat UI, demo-mode banner, clickable citations, impact cards, clear chat
+  - _Refs: R6, R12_
 - [x] **7.6 Impact screen**
   - Exposure with-vs-without, cigarette equivalent with illustrative label, WHO & India standard hours avoided, assumptions panel
   - _Refs: R11_
+- [x] **7.7 Indoor screen**
+  - Equipment & budget tips, AHAM purifier size checker (not a health claim), browser-local manual indoor PM2.5 entry
+  - _Refs: R8, R11.6_
 - [x] **7.8 Settings and privacy**
   - Profile editing, alert prefs UI, language selector, export/delete data, consent management with real withdrawal
   - _Refs: R1.6, R5, R14_
+- [x] **7.9 PWA and offline**
+  - Manifest, service worker, cached last air reading and plan, offline banner with data age, chat disabled offline
+  - _Refs: NFR2, NFR12_
+- [x] **7.10 Performance & route code-splitting**
+  - Lazy-loaded secondary routes with gzipped bundle sizes measured per route
+  - _Refs: NFR1_
+- [x] **7.11 Accessibility pass**
+  - Skip link, keyboard focus styles, `aria-current`, and automated `axe-core` tests
+  - _Refs: NFR12_
+
+---
+
+## Phase 8: v1.1 Enhancements
+
+- [x] **8.5 Weekly summary**
+  - `GET /v1/summary/weekly` + shareable text and SVG card (no sensitive profile data)
+  - _Refs: R11, R14_

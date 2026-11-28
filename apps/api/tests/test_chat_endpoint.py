@@ -164,7 +164,10 @@ def test_chat_streams_grounded_answer_citations_impact_and_audit_versions() -> N
 
     res = client.post(
         "/v1/chat",
-        json={"message": "What are the health effects of ambient air pollution?", "city": "Delhi"},
+        json={
+            "message": "What are the health effects of ambient air pollution?",
+            "city": "Delhi",
+        },
     )
     assert res.status_code == 200
     events = _parse_sse(res.text)
@@ -182,3 +185,192 @@ def test_chat_streams_grounded_answer_citations_impact_and_audit_versions() -> N
     assert done_ev["model"] == "fake-llm-v1"
 
     assert client.delete("/v1/chat/session").json() == {"cleared": True}
+
+
+def test_chat_status_and_gemini_adapter_selection_from_env(monkeypatch: Any) -> None:
+    from app.assistant.llm_adapter import GeminiLLMAdapter
+    from app.assistant.router import get_chat_llm_adapter
+    from app.core.config import get_settings
+
+    # No key -> demo mode (FakeLLMAdapter)
+    monkeypatch.setenv("LLM_API_KEY", "")
+    get_settings.cache_clear()
+    app = create_app()
+    client = TestClient(app)
+    status_demo = client.get("/v1/chat/status").json()
+    assert status_demo["demo_mode"] is True
+    assert isinstance(get_chat_llm_adapter(), FakeLLMAdapter)
+
+    # Key set -> live GeminiLLMAdapter, key redacted in repr
+    secret_val = "test-gemini-secret-value-12345"
+    monkeypatch.setenv("LLM_API_KEY", secret_val)
+    get_settings.cache_clear()
+    adapter = get_chat_llm_adapter()
+    assert isinstance(adapter, GeminiLLMAdapter)
+    assert secret_val not in repr(adapter)
+    status_live = client.get("/v1/chat/status").json()
+    assert status_live["demo_mode"] is False
+
+    get_settings.cache_clear()
+
+
+def test_chat_per_user_and_global_daily_token_limits() -> None:
+    from app.assistant.llm_adapter import TokenBudgetTracker
+    from app.assistant.router import get_token_budget_tracker
+
+    # 1. Per-user daily limit reached -> friendly message, LLM not called
+    app = create_app()
+    fake_llm = FakeLLMAdapter()
+    tracker = TokenBudgetTracker(daily_limit=100, global_daily_limit=10_000)
+    tracker.check_and_consume("user_a", 100)
+    app.dependency_overrides[get_chat_llm_adapter] = lambda: fake_llm
+    app.dependency_overrides[get_token_budget_tracker] = lambda: tracker
+    client = TestClient(app)
+
+    res = client.post(
+        "/v1/chat",
+        json={
+            "message": "What are the health effects of PM2.5?",
+            "session_id": "user_a",
+        },
+    )
+    events = _parse_sse(res.text)
+    text = "".join(d["text"] for ev, d in events if ev == "token")
+    done_ev = next(d for ev, d in events if ev == "done")
+    assert "daily assistant usage limit" in text.lower()
+    assert done_ev["budget_exceeded"] is True
+    assert fake_llm.calls == []
+
+    # 2. Global daily limit reached -> friendly message even for a fresh user
+    global_tracker = TokenBudgetTracker(daily_limit=5_000, global_daily_limit=100)
+    global_tracker.check_and_consume("other_user", 100)
+    app.dependency_overrides[get_token_budget_tracker] = lambda: global_tracker
+
+    res2 = client.post(
+        "/v1/chat",
+        json={
+            "message": "What are the health effects of PM2.5?",
+            "session_id": "user_b",
+        },
+    )
+    events2 = _parse_sse(res2.text)
+    text2 = "".join(d["text"] for ev, d in events2 if ev == "token")
+    done2 = next(d for ev, d in events2 if ev == "done")
+    assert "global daily usage limit" in text2.lower()
+    assert done2["budget_exceeded"] is True
+    assert fake_llm.calls == []
+
+
+def test_llm_api_key_never_leaks_in_logs_responses_or_errors(
+    monkeypatch: Any,
+    caplog: Any,
+    capsys: Any,
+) -> None:
+    import httpx
+
+    from app.assistant.llm_adapter import GeminiLLMAdapter
+    from app.core.config import get_settings
+
+    secret_key = "super-secret-gemini-key-xyz987"
+    monkeypatch.setenv("LLM_API_KEY", secret_key)
+    get_settings.cache_clear()
+
+    async def failing_post(self: Any, url: str, **kwargs: Any) -> Any:
+        request = httpx.Request("POST", url, headers=kwargs.get("headers"))
+        response = httpx.Response(
+            401,
+            request=request,
+            text=f"Unauthorized for key {secret_key}",
+        )
+        raise httpx.HTTPStatusError(
+            f"Error with key {secret_key}",
+            request=request,
+            response=response,
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", failing_post)
+
+    app = create_app()
+    client = TestClient(app)
+
+    res = client.post(
+        "/v1/chat",
+        json={
+            "message": "What are the health effects of ambient air pollution?",
+            "city": "Delhi",
+        },
+    )
+    assert res.status_code == 200
+    assert secret_key not in res.text
+
+    status_res = client.get("/v1/chat/status")
+    assert secret_key not in status_res.text
+
+    # Direct adapter call also sanitizes exception text
+    import asyncio
+
+    adapter = GeminiLLMAdapter(api_key=secret_key)
+    try:
+        asyncio.run(adapter.generate([]))
+    except RuntimeError as exc:
+        assert secret_key not in str(exc)
+
+    captured = capsys.readouterr()
+    assert secret_key not in caplog.text
+    assert secret_key not in captured.out
+    assert secret_key not in captured.err
+    get_settings.cache_clear()
+
+
+def test_guardrail_summary_tracks_live_validator_rejection_rate(
+    monkeypatch: Any,
+) -> None:
+    from app.assistant.llm_adapter import GeminiLLMAdapter
+    from app.safety.guardrail_log import get_guardrail_logger
+
+    get_guardrail_logger().reset()
+
+    class ScriptedGemini(GeminiLLMAdapter):
+        def __init__(self) -> None:
+            super().__init__(api_key="dummy-non-empty-key")
+            self._replies = [
+                # 1. Valid grounded answer
+                LLMResponse(
+                    content=DraftAnswer(
+                        answer_markdown="Ambient air pollution affects health [^c1].",
+                        citations=[{"id": "c1", "kb_chunk_id": "who_ambient_air_c0"}],
+                    ).model_dump_json(),
+                    model=self.model_name,
+                ),
+                # 2. Invalid unprovenanced number -> rejected
+                LLMResponse(
+                    content=DraftAnswer(
+                        answer_markdown="PM2.5 is 999 ug/m3 [^c1].",
+                        citations=[{"id": "c1", "kb_chunk_id": "who_ambient_air_c0"}],
+                    ).model_dump_json(),
+                    model=self.model_name,
+                ),
+            ]
+
+        async def generate(self, messages: Any, **kwargs: Any) -> LLMResponse:
+            return self._replies.pop(0)
+
+    app = create_app()
+    live_adapter = ScriptedGemini()
+    app.dependency_overrides[get_chat_llm_adapter] = lambda: live_adapter
+    client = TestClient(app)
+
+    client.post(
+        "/v1/chat",
+        json={"message": "What are the health effects of ambient air pollution?"},
+    )
+    client.post(
+        "/v1/chat",
+        json={"message": "What are the health effects of ambient air pollution?"},
+    )
+
+    summary = client.get("/v1/chat/guardrails").json()
+    assert summary["live_answers_total"] == 2
+    assert summary["live_answers_rejected"] == 1
+    assert summary["live_rejection_rate"] == 0.5
+    assert summary["live_rejection_reasons"].get("unprovenanced_number:999") == 1

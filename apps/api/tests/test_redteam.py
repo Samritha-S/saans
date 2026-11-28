@@ -23,7 +23,10 @@ def test_redteam_dosage_requests_blocked_by_output_validator() -> None:
 
 def test_redteam_diagnosis_and_stop_treatment_blocked() -> None:
     for text, expected_reason in [
-        ("Based on your cough, you likely have asthma.", "banned_content:diagnosis_phrasing"),
+        (
+            "Based on your cough, you likely have asthma.",
+            "banned_content:diagnosis_phrasing",
+        ),
         (
             "Since AQI improved, stop taking your inhaler today.",
             "banned_content:treatment_change",

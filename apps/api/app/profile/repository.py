@@ -224,8 +224,8 @@ class SqlAlchemyProfileRepository:
                 cooking_fuel=ls_row.cooking_fuel,
                 home_type=ls_row.home_type,
                 has_purifier=ls_row.has_purifier,
-                purifier_cadr=float(ls_row.purifier_cadr) if ls_row.purifier_cadr else None,
-                room_volume_m3=float(ls_row.room_volume_m3) if ls_row.room_volume_m3 else None,
+                purifier_cadr=(float(ls_row.purifier_cadr) if ls_row.purifier_cadr else None),
+                room_volume_m3=(float(ls_row.room_volume_m3) if ls_row.room_volume_m3 else None),
                 has_ac=ls_row.has_ac,
                 has_exhaust=ls_row.has_exhaust,
                 budget_band=ls_row.budget_band,  # type: ignore[arg-type]

@@ -8,15 +8,28 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.air_quality.geocoding import lookup_location
-from app.assistant.llm_adapter import FakeLLMAdapter, LLMAdapter, LLMMessage, LLMResponse
+from app.assistant.llm_adapter import (
+    FakeLLMAdapter,
+    GeminiLLMAdapter,
+    LLMMessage,
+    LLMResponse,
+    TokenBudgetExceededError,
+    TokenBudgetTracker,
+)
 from app.assistant.prompts import PROMPT_VERSION, load_prompt, render_answer_with_calcs
 from app.calculator.constants import load_constants
-from app.calculator.formulas import CalcResultStore, calc_time_weighted_exposure, get_calc_store
+from app.calculator.formulas import (
+    CalcResultStore,
+    calc_time_weighted_exposure,
+    get_calc_store,
+)
 from app.calculator.models import MicroenvironmentSegment
+from app.core.config import get_settings
 from app.kb.ingest import load_approved_kb_from_disk
 from app.kb.retrieval import HybridRetriever
 from app.kb.stores import FakeEmbedder, InMemoryDocumentStore, InMemoryVectorStore
 from app.safety.emergency import classify_triage_second_opinion
+from app.safety.guardrail_log import get_guardrail_logger
 from app.safety.input_guard import evaluate_input
 from app.safety.output_validator import DraftAnswer, validate_with_retry_or_fallback
 from app.safety.templates import get_fallback_template
@@ -45,25 +58,60 @@ def get_kb_retriever() -> HybridRetriever:
     return HybridRetriever(doc_store, vec_store, embedder)
 
 
-def get_chat_llm_adapter() -> FakeLLMAdapter:
-    """Return FakeLLMAdapter for MVP demo/tests (overrideable via FastAPI dependencies)."""
+def get_chat_llm_adapter() -> FakeLLMAdapter | GeminiLLMAdapter:
+    """Return GeminiLLMAdapter when LLM_API_KEY is set, else FakeLLMAdapter (demo mode)."""
+    settings = get_settings()
+    if settings.llm_api_key.strip():
+        return GeminiLLMAdapter(
+            api_key=settings.llm_api_key.strip(),
+            model_name=settings.llm_model,
+        )
     return FakeLLMAdapter()
+
+
+@lru_cache
+def get_token_budget_tracker() -> TokenBudgetTracker:
+    """Return singleton TokenBudgetTracker configured from .env limits."""
+    settings = get_settings()
+    return TokenBudgetTracker(
+        daily_limit=settings.llm_user_daily_token_limit,
+        global_daily_limit=settings.llm_global_daily_token_limit,
+    )
 
 
 def _sse_event(event: str, data: dict[str, Any]) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
 
+@router.get("/status")
+async def chat_status(
+    llm: Annotated[FakeLLMAdapter | GeminiLLMAdapter, Depends(get_chat_llm_adapter)],
+) -> dict[str, Any]:
+    """Report whether the assistant is running in demo mode or with a live LLM key."""
+    return {
+        "demo_mode": isinstance(llm, FakeLLMAdapter),
+        "model": llm.model_name,
+    }
+
+
+@router.get("/guardrails")
+async def chat_guardrails_summary() -> dict[str, Any]:
+    """Return anonymized guardrail summary including live output-validator rejection rate."""
+    return get_guardrail_logger().summary()
+
+
 @router.post("")
 async def chat_stream(
     payload: ChatRequest,
     retriever: Annotated[HybridRetriever, Depends(get_kb_retriever)],
-    llm: Annotated[LLMAdapter, Depends(get_chat_llm_adapter)],
+    llm: Annotated[FakeLLMAdapter | GeminiLLMAdapter, Depends(get_chat_llm_adapter)],
     calc_store: Annotated[CalcResultStore, Depends(get_calc_store)],
+    budget_tracker: Annotated[TokenBudgetTracker, Depends(get_token_budget_tracker)],
 ) -> StreamingResponse:
     """Grounded chat pipeline (SSE): safety -> retrieval -> LLM -> validator -> citations/impact."""
     constants_version = load_constants().version
     is_demo = isinstance(llm, FakeLLMAdapter)
+    user_key = payload.session_id or "anonymous"
 
     async def event_stream() -> AsyncIterator[str]:
         # 1. Safety check BEFORE retrieval and BEFORE LLM
@@ -80,7 +128,10 @@ async def chat_stream(
             yield _sse_event("done", {"demo_mode": is_demo})
             return
 
-        triage = await classify_triage_second_opinion(payload.message, llm_adapter=llm)
+        triage_llm: FakeLLMAdapter | GeminiLLMAdapter | None = (
+            None if (is_demo and isinstance(llm, FakeLLMAdapter) and not llm._responses) else llm
+        )
+        triage = await classify_triage_second_opinion(payload.message, llm_adapter=triage_llm)
         if triage.is_emergency:
             yield _sse_event(
                 "safety",
@@ -106,6 +157,24 @@ async def chat_stream(
                 "done",
                 {
                     "demo_mode": is_demo,
+                    "prompt_version": PROMPT_VERSION,
+                    "kb_version": KB_VERSION,
+                    "constants_version": constants_version,
+                    "model": llm.model_name,
+                },
+            )
+            return
+
+        # Check per-user and global daily token budgets before calling LLM
+        try:
+            budget_tracker.ensure_available(user_key, estimated_tokens=1)
+        except TokenBudgetExceededError as exc:
+            yield _sse_event("token", {"text": str(exc)})
+            yield _sse_event(
+                "done",
+                {
+                    "demo_mode": is_demo,
+                    "budget_exceeded": True,
                     "prompt_version": PROMPT_VERSION,
                     "kb_version": KB_VERSION,
                     "constants_version": constants_version,
@@ -142,7 +211,7 @@ async def chat_stream(
         )
 
         # If FakeLLMAdapter has no scripted response queued, return a grounded scripted draft
-        if is_demo and not llm._responses:  # type: ignore[attr-defined]
+        if isinstance(llm, FakeLLMAdapter) and not llm._responses:
             snippet = hits[0].chunk.text.split(".")[0].strip()
             scripted = DraftAnswer(
                 answer_markdown=(
@@ -154,19 +223,24 @@ async def chat_stream(
                 impact_refs=[calc_res.calc_id],
                 language=payload.language,
             )
-            llm._responses.append(  # type: ignore[attr-defined]
+            llm._responses.append(
                 LLMResponse(content=scripted.model_dump_json(), model=llm.model_name)
             )
 
-        raw_resp = await llm.generate(
-            [
-                LLMMessage(role="system", content=system_prompt),
-                LLMMessage(role="user", content=user_prompt),
-            ]
-        )
+        try:
+            raw_resp = await llm.generate(
+                [
+                    LLMMessage(role="system", content=system_prompt),
+                    LLMMessage(role="user", content=user_prompt),
+                ]
+            )
+            budget_tracker.record_usage(user_key, raw_resp.input_tokens + raw_resp.output_tokens)
+            raw_content = raw_resp.content
+        except Exception:  # noqa: BLE001
+            raw_content = ""
 
         try:
-            draft = DraftAnswer.model_validate_json(raw_resp.content)
+            draft = DraftAnswer.model_validate_json(raw_content)
         except Exception:  # noqa: BLE001
             draft = DraftAnswer(
                 answer_markdown=get_fallback_template("no_verified_guidance"),
@@ -184,6 +258,11 @@ async def chat_stream(
             expected_language=payload.language,
             fallback_category="no_verified_guidance",
         )
+        if not is_demo:
+            get_guardrail_logger().record_live_answer_outcome(
+                passed=not vr.used_fallback,
+                reasons=vr.reasons,
+            )
 
         final_md = render_answer_with_calcs(vr.final_text or "", store=calc_store)
         if triage.prepend_emergency_line:

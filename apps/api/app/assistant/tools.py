@@ -29,7 +29,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                             "name": {"type": "string"},
                             "pm25": {"type": "number", "minimum": 0},
                             "hours": {"type": "number", "minimum": 0},
-                            "activity": {"type": "string", "enum": ["rest", "light", "exercise"]},
+                            "activity": {
+                                "type": "string",
+                                "enum": ["rest", "light", "exercise"],
+                            },
                         },
                         "required": ["name", "pm25", "hours"],
                     },
@@ -96,7 +99,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "type": "string",
                     "enum": ["petrol_car", "diesel_car", "two_wheeler", "bus", "metro"],
                 },
-                "mode_to": {"type": "string", "enum": ["bus", "metro", "cycling", "walking"]},
+                "mode_to": {
+                    "type": "string",
+                    "enum": ["bus", "metro", "cycling", "walking"],
+                },
                 "distance_km": {"type": "number", "minimum": 0},
                 "trips": {"type": "integer", "minimum": 0},
             },

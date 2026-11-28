@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { ApiCalcResult } from '../api/client';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
@@ -23,6 +23,7 @@ export interface ChatMessage {
 
 interface ChatScreenProps {
   city: string;
+  isOffline?: boolean;
 }
 
 function parseSseBlocks(raw: string): Array<{ event: string; data: string }> {
@@ -47,12 +48,32 @@ function parseSseBlocks(raw: string): Array<{ event: string; data: string }> {
   return parsed;
 }
 
-export function ChatScreen({ city }: ChatScreenProps) {
+export function ChatScreen({ city, isOffline = false }: ChatScreenProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [demoMode, setDemoMode] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadStatus() {
+      try {
+        const res = await fetch(`${API_BASE}/v1/chat/status`);
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { demo_mode?: unknown };
+        if (!cancelled && typeof data.demo_mode === 'boolean') {
+          setDemoMode(data.demo_mode);
+        }
+      } catch {
+        // Keep demoMode default when offline
+      }
+    }
+    void loadStatus();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleClear() {
     setMessages([]);
@@ -229,8 +250,24 @@ export function ChatScreen({ city }: ChatScreenProps) {
         </p>
       )}
 
+      {isOffline && (
+        <p
+          role="status"
+          style={{
+            marginTop: '0.75rem',
+            padding: '0.5rem 0.75rem',
+            borderRadius: '0.5rem',
+            border: '1px solid var(--border-subtle)',
+            backgroundColor: 'var(--accent-amber-soft)',
+            fontSize: '0.9em',
+          }}
+        >
+          Chat is unavailable while offline. Check Today&apos;s Plan and your cached dashboard data.
+        </p>
+      )}
+
       {error && (
-        <p role="alert" style={{ color: 'var(--status-poor)', marginTop: '0.5rem' }}>
+        <p role="alert" style={{ color: 'var(--aqi-very-poor)', marginTop: '0.5rem' }}>
           {error}
         </p>
       )}
@@ -348,8 +385,10 @@ export function ChatScreen({ city }: ChatScreenProps) {
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask about PM2.5, air purifiers, or masks…"
-          disabled={sending}
+          placeholder={
+            isOffline ? 'Chat disabled while offline' : 'Ask about PM2.5, air purifiers, or masks…'
+          }
+          disabled={sending || isOffline}
           style={{
             flex: 1,
             padding: '0.55rem 0.75rem',
@@ -357,7 +396,11 @@ export function ChatScreen({ city }: ChatScreenProps) {
             border: '1px solid var(--border-subtle)',
           }}
         />
-        <button type="submit" className="btn btn-primary" disabled={sending || !input.trim()}>
+        <button
+          type="submit"
+          className="btn btn-primary"
+          disabled={sending || isOffline || !input.trim()}
+        >
           {sending ? 'Sending…' : 'Send'}
         </button>
       </form>

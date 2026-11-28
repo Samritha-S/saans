@@ -30,6 +30,11 @@ class Settings(BaseSettings):
 
     openaq_api_key: str = ""
     waqi_api_token: str = ""
+    llm_provider: str = "gemini"
+    llm_api_key: str = ""
+    llm_model: str = "gemini-2.5-flash"
+    llm_user_daily_token_limit: int = 20_000
+    llm_global_daily_token_limit: int = 200_000
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
 

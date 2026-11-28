@@ -106,7 +106,9 @@ def test_encryption_supports_key_id_rotation(monkeypatch: pytest.MonkeyPatch) ->
     get_settings.cache_clear()
 
 
-def test_anonymous_session_refresh_continuity_and_expiry(configured_security: str) -> None:
+def test_anonymous_session_refresh_continuity_and_expiry(
+    configured_security: str,
+) -> None:
     client, user_id, _token, device_secret, headers = _create_anon_client()
 
     client.put("/v1/profile", headers=headers, json={"language": "hi", "household_size": 2})
@@ -138,7 +140,9 @@ def test_anonymous_session_refresh_continuity_and_expiry(configured_security: st
     assert prof_res.json()["language"] == "hi"
 
 
-def test_delete_revokes_device_secret_and_hard_deletes_user(configured_security: str) -> None:
+def test_delete_revokes_device_secret_and_hard_deletes_user(
+    configured_security: str,
+) -> None:
     client, user_id, _token, device_secret, headers = _create_anon_client()
 
     del_res = client.delete("/v1/profile", headers=headers)
@@ -184,12 +188,17 @@ def test_location_consent_enforced_at_write_time(configured_security: str) -> No
     assert res.status_code == 403
 
 
-def test_health_sensitivity_consent_enforced_at_write_time(configured_security: str) -> None:
+def test_health_sensitivity_consent_enforced_at_write_time(
+    configured_security: str,
+) -> None:
     client, _uid, _t, _ds, headers = _create_anon_client()
     res = client.put(
         "/v1/profile",
         headers=headers,
-        json={"household_size": 1, "members": [{"age_band": "60+", "respiratory": True}]},
+        json={
+            "household_size": 1,
+            "members": [{"age_band": "60+", "respiratory": True}],
+        },
     )
     assert res.status_code == 403
 
@@ -198,7 +207,9 @@ def test_consent_withdrawal_removes_covered_data(configured_security: str) -> No
     client, user_id, _t, _ds, headers = _create_anon_client()
     client.post("/v1/consents", headers=headers, json={"type": "location", "granted": True})
     client.post(
-        "/v1/consents", headers=headers, json={"type": "health_sensitivity", "granted": True}
+        "/v1/consents",
+        headers=headers,
+        json={"type": "health_sensitivity", "granted": True},
     )
 
     put_res = client.put(
@@ -221,7 +232,9 @@ def test_consent_withdrawal_removes_covered_data(configured_security: str) -> No
 
     # Withdraw health_sensitivity consent -> sensitivity flags cleared
     client.post(
-        "/v1/consents", headers=headers, json={"type": "health_sensitivity", "granted": False}
+        "/v1/consents",
+        headers=headers,
+        json={"type": "health_sensitivity", "granted": False},
     )
     stored_member = get_shared_profile_repo().users[user_id].members[0]
     assert stored_member.respiratory_enc is None
@@ -229,17 +242,24 @@ def test_consent_withdrawal_removes_covered_data(configured_security: str) -> No
     assert stored_member.cardiac_enc is None
 
 
-def test_child_under_13_defaults_to_on_device_unless_confirmed(configured_security: str) -> None:
+def test_child_under_13_defaults_to_on_device_unless_confirmed(
+    configured_security: str,
+) -> None:
     client, user_id, _t, _ds, headers = _create_anon_client()
     client.post(
-        "/v1/consents", headers=headers, json={"type": "health_sensitivity", "granted": True}
+        "/v1/consents",
+        headers=headers,
+        json={"type": "health_sensitivity", "granted": True},
     )
     res = client.put(
         "/v1/profile",
         headers=headers,
         json={
             "household_size": 2,
-            "members": [{"age_band": "6-12", "respiratory": True}, {"age_band": "18-59"}],
+            "members": [
+                {"age_band": "6-12", "respiratory": True},
+                {"age_band": "18-59"},
+            ],
         },
     )
     assert res.status_code == 200
@@ -249,10 +269,14 @@ def test_child_under_13_defaults_to_on_device_unless_confirmed(configured_securi
     assert get_shared_profile_repo().users[user_id].members == []
 
 
-def test_child_under_13_persists_when_explicitly_confirmed(configured_security: str) -> None:
+def test_child_under_13_persists_when_explicitly_confirmed(
+    configured_security: str,
+) -> None:
     client, user_id, _t, _ds, headers = _create_anon_client()
     client.post(
-        "/v1/consents", headers=headers, json={"type": "health_sensitivity", "granted": True}
+        "/v1/consents",
+        headers=headers,
+        json={"type": "health_sensitivity", "granted": True},
     )
     res = client.put(
         "/v1/profile",
@@ -272,7 +296,9 @@ def test_child_under_13_persists_when_explicitly_confirmed(configured_security: 
     assert get_shared_profile_repo().users[user_id].members[0].respiratory_enc is not None
 
 
-def test_rate_limiting_enforced_on_auth_export_and_delete(configured_security: str) -> None:
+def test_rate_limiting_enforced_on_auth_export_and_delete(
+    configured_security: str,
+) -> None:
     client, _uid, _t, _ds, headers = _create_anon_client()
 
     # /v1/profile/export limit is 5/min
@@ -291,7 +317,9 @@ def test_request_logs_exclude_tokens_coords_and_sensitivity(
 ) -> None:
     client, _uid, token, device_secret, headers = _create_anon_client()
     client.post(
-        "/v1/consents", headers=headers, json={"type": "health_sensitivity", "granted": True}
+        "/v1/consents",
+        headers=headers,
+        json={"type": "health_sensitivity", "granted": True},
     )
     client.put(
         "/v1/profile",
@@ -313,7 +341,9 @@ def test_context_builder_excludes_all_pii_fields(configured_security: str) -> No
     client, _uid, _t, _ds, headers = _create_anon_client()
     client.post("/v1/consents", headers=headers, json={"type": "location", "granted": True})
     client.post(
-        "/v1/consents", headers=headers, json={"type": "health_sensitivity", "granted": True}
+        "/v1/consents",
+        headers=headers,
+        json={"type": "health_sensitivity", "granted": True},
     )
     prof_res = client.put(
         "/v1/profile",

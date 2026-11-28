@@ -193,3 +193,28 @@ def test_default_hours_marked_in_assumptions_and_low_confidence() -> None:
     for key in ("exposure_baseline", "exposure_plan"):
         assert body[key]["confidence"] == "low"
         assert any("default, not your routine" in a.lower() for a in body[key]["assumptions"])
+
+
+def test_weekly_summary_endpoint_excludes_sensitive_profile_data() -> None:
+    client = TestClient(create_app())
+    res = client.get("/v1/summary/weekly?city=Delhi&actions_completed=4&actions_total=7")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["city"] == "Delhi"
+    assert body["actions_completed"] == 4
+    assert body["actions_total"] == 7
+    assert "AirWise Weekly Summary (Delhi)" in body["share_text"]
+    assert "Estimate based on a default routine, not your actual day" in body["share_text"]
+    assert body["routine_note"] == "Estimate based on a default routine, not your actual day."
+    serialized = str(body).lower()
+    for forbidden in (
+        "respiratory",
+        "pregnant",
+        "cardiac",
+        "token",
+        "secret",
+        "unsafe",
+        "lat",
+        "lon",
+    ):
+        assert forbidden not in serialized

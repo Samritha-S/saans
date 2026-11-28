@@ -9,19 +9,33 @@ import {
   type ApiDailyPlan,
 } from './api/client';
 import { Dashboard } from './components/Dashboard';
-import { ImpactScreen } from './components/ImpactScreen';
-import { OnboardingFlow } from './components/OnboardingFlow';
-import { PlanScreen } from './components/PlanScreen';
-import { SettingsScreen } from './components/SettingsScreen';
 import { FIXTURE_AIR, FIXTURE_DAILY_IMPACT, makeFixtureForecast } from './data/fixtures';
 import { t } from './i18n';
 import type { CurrentAirData, ForecastData, OnboardingProfile } from './types/airwise';
 
+const PlanScreen = lazy(() =>
+  import('./components/PlanScreen').then((m) => ({ default: m.PlanScreen })),
+);
+const ImpactScreen = lazy(() =>
+  import('./components/ImpactScreen').then((m) => ({ default: m.ImpactScreen })),
+);
+const IndoorScreen = lazy(() =>
+  import('./components/IndoorScreen').then((m) => ({ default: m.IndoorScreen })),
+);
+const OnboardingFlow = lazy(() =>
+  import('./components/OnboardingFlow').then((m) => ({ default: m.OnboardingFlow })),
+);
+const SettingsScreen = lazy(() =>
+  import('./components/SettingsScreen').then((m) => ({ default: m.SettingsScreen })),
+);
 const ChatScreen = lazy(() =>
   import('./components/ChatScreen').then((m) => ({ default: m.ChatScreen })),
 );
 
-type Route = 'dashboard' | 'plan' | 'impact' | 'chat' | 'onboarding' | 'settings';
+const CACHED_AIR_KEY = 'airwise_cached_air';
+const CACHED_PLAN_KEY = 'airwise_cached_plan';
+
+type Route = 'dashboard' | 'plan' | 'impact' | 'indoor' | 'chat' | 'onboarding' | 'settings';
 type TextSize = 'normal' | 'large' | 'xlarge';
 
 const DEFAULT_PROFILE: OnboardingProfile = {
@@ -52,6 +66,21 @@ export function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [offlineCached, setOfflineCached] = useState(false);
+  const [isOffline, setIsOffline] = useState(
+    typeof navigator !== 'undefined' ? !navigator.onLine : false,
+  );
+  const [cachedAgeMinutes, setCachedAgeMinutes] = useState<number>(0);
+
+  useEffect(() => {
+    const handleOnline = () => setIsOffline(false);
+    const handleOffline = () => setIsOffline(true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.textSize = textSize;
@@ -72,6 +101,14 @@ export function App() {
         setAir(liveAir);
         setForecast(liveForecast);
         setOfflineCached(false);
+        try {
+          localStorage.setItem(
+            CACHED_AIR_KEY,
+            JSON.stringify({ data: liveAir, cachedAt: Date.now() }),
+          );
+        } catch {
+          // Ignore storage quota errors
+        }
 
         const pm25 = liveAir.pollutants.pm25 ?? 90;
         const [liveImpact, livePlan] = await Promise.all([
@@ -87,9 +124,35 @@ export function App() {
         if (cancelled) return;
         setDailyImpact(liveImpact);
         setPlan(livePlan);
+        try {
+          localStorage.setItem(
+            CACHED_PLAN_KEY,
+            JSON.stringify({ data: livePlan, cachedAt: Date.now() }),
+          );
+        } catch {
+          // Ignore storage quota errors
+        }
       } catch {
         if (cancelled) return;
-        setAir(FIXTURE_AIR[profile.city] ?? FIXTURE_AIR.Delhi);
+        let ageMin = 0;
+        try {
+          const rawAir = localStorage.getItem(CACHED_AIR_KEY);
+          if (rawAir) {
+            const parsedAir = JSON.parse(rawAir) as { data: CurrentAirData; cachedAt: number };
+            setAir(parsedAir.data);
+            ageMin = Math.max(0, Math.round((Date.now() - parsedAir.cachedAt) / 60000));
+          } else {
+            setAir(FIXTURE_AIR[profile.city] ?? FIXTURE_AIR.Delhi);
+          }
+          const rawPlan = localStorage.getItem(CACHED_PLAN_KEY);
+          if (rawPlan) {
+            const parsedPlan = JSON.parse(rawPlan) as { data: ApiDailyPlan; cachedAt: number };
+            setPlan(parsedPlan.data);
+          }
+        } catch {
+          setAir(FIXTURE_AIR[profile.city] ?? FIXTURE_AIR.Delhi);
+        }
+        setCachedAgeMinutes(ageMin);
         setForecast(makeFixtureForecast(profile.city));
         setOfflineCached(true);
       } finally {
@@ -133,6 +196,9 @@ export function App() {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">
+        Skip to main content
+      </a>
       <header className="app-header">
         <div>
           <h1 style={{ margin: 0, color: 'var(--brand-primary)' }}>{t('appTitle')}</h1>
@@ -147,6 +213,7 @@ export function App() {
               ['dashboard', t('navDashboard')],
               ['plan', "Today's Plan"],
               ['impact', 'Impact'],
+              ['indoor', 'Indoor'],
               ['chat', 'Chat'],
               ['onboarding', t('navOnboarding')],
               ['settings', 'Settings & Privacy'],
@@ -156,6 +223,7 @@ export function App() {
               key={key}
               type="button"
               className={`btn ${route === key ? 'btn-primary' : ''}`}
+              aria-current={route === key ? 'page' : undefined}
               onClick={() => setRoute(key)}
             >
               {label}
@@ -184,7 +252,24 @@ export function App() {
         </nav>
       </header>
 
-      <main style={{ padding: '1rem 0' }}>
+      <main id="main-content" tabIndex={-1} style={{ padding: '1rem 0' }}>
+        {(isOffline || offlineCached) && (
+          <p
+            role="status"
+            style={{
+              marginTop: 0,
+              marginBottom: '0.75rem',
+              padding: '0.5rem 0.75rem',
+              borderRadius: '0.5rem',
+              border: '1px solid var(--border-subtle)',
+              backgroundColor: 'var(--accent-amber-soft)',
+              fontSize: '0.9em',
+            }}
+          >
+            Offline mode — showing cached data from{' '}
+            {cachedAgeMinutes === 0 ? 'just now' : `${cachedAgeMinutes} min ago`}.
+          </p>
+        )}
         {route === 'dashboard' && (
           <Dashboard
             city={profile.city}
@@ -198,14 +283,43 @@ export function App() {
           />
         )}
         {route === 'plan' && (
-          <PlanScreen
-            plan={plan}
-            loading={loading}
-            offlineFallback={offlineCached}
-            onActionStatus={handleActionStatus}
-          />
+          <Suspense
+            fallback={
+              <section className="card">
+                <p>Loading plan…</p>
+              </section>
+            }
+          >
+            <PlanScreen
+              plan={plan}
+              loading={loading}
+              offlineFallback={offlineCached}
+              onActionStatus={handleActionStatus}
+            />
+          </Suspense>
         )}
-        {route === 'impact' && <ImpactScreen impact={dailyImpact} loading={loading} />}
+        {route === 'impact' && (
+          <Suspense
+            fallback={
+              <section className="card">
+                <p>Loading impact…</p>
+              </section>
+            }
+          >
+            <ImpactScreen impact={dailyImpact} loading={loading} city={profile.city} />
+          </Suspense>
+        )}
+        {route === 'indoor' && (
+          <Suspense
+            fallback={
+              <section className="card">
+                <p>Loading indoor tools…</p>
+              </section>
+            }
+          >
+            <IndoorScreen hasPurifier={profile.hasPurifier} budgetBand={profile.budgetBand} />
+          </Suspense>
+        )}
         {route === 'chat' && (
           <Suspense
             fallback={
@@ -214,19 +328,37 @@ export function App() {
               </section>
             }
           >
-            <ChatScreen city={profile.city} />
+            <ChatScreen city={profile.city} isOffline={isOffline} />
           </Suspense>
         )}
         {route === 'onboarding' && (
-          <OnboardingFlow
-            initial={profile}
-            onComplete={(next) => {
-              setProfile(next);
-              setRoute('dashboard');
-            }}
-          />
+          <Suspense
+            fallback={
+              <section className="card">
+                <p>Loading setup…</p>
+              </section>
+            }
+          >
+            <OnboardingFlow
+              initial={profile}
+              onComplete={(next) => {
+                setProfile(next);
+                setRoute('dashboard');
+              }}
+            />
+          </Suspense>
         )}
-        {route === 'settings' && <SettingsScreen profile={profile} onProfileChange={setProfile} />}
+        {route === 'settings' && (
+          <Suspense
+            fallback={
+              <section className="card">
+                <p>Loading settings…</p>
+              </section>
+            }
+          >
+            <SettingsScreen profile={profile} onProfileChange={setProfile} />
+          </Suspense>
+        )}
       </main>
 
       <footer className="app-footer">

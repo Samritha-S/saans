@@ -8,9 +8,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app.air_quality.router import router as air_quality_router
+from app.alerts.router import router as alerts_router
 from app.assistant.router import router as chat_router
 from app.auth.router import router as auth_router
 from app.calculator.router import router as impact_router
+from app.calculator.router import summary_router
 from app.core.config import get_settings, validate_security_config
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, get_logger, request_id_ctx
@@ -60,8 +62,10 @@ def create_app() -> FastAPI:
     app.include_router(consents_router)
     app.include_router(profile_router)
     app.include_router(impact_router)
+    app.include_router(summary_router)
     app.include_router(plan_router)
     app.include_router(chat_router)
+    app.include_router(alerts_router)
 
     @app.middleware("http")
     async def request_context_middleware(
