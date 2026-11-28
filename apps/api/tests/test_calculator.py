@@ -183,3 +183,13 @@ def test_impact_endpoints_and_assumptions_lookup() -> None:
     weekly = client.get("/v1/impact/weekly")
     assert weekly.status_code == 200
     assert weekly.json()["weekly_score"]["confidence"] == "high"
+
+
+def test_default_hours_marked_in_assumptions_and_low_confidence() -> None:
+    client = TestClient(create_app())
+    res = client.get("/v1/impact/daily")
+    assert res.status_code == 200
+    body = res.json()
+    for key in ("exposure_baseline", "exposure_plan"):
+        assert body[key]["confidence"] == "low"
+        assert any("default, not your routine" in a.lower() for a in body[key]["assumptions"])

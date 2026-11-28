@@ -1,0 +1,87 @@
+import json
+from pathlib import Path
+
+from app.kb.models import KBChunk, KBDocument
+from app.kb.stores import DocumentStore, Embedder, VectorStore
+
+DEFAULT_KB_APPROVED_DIR = Path(__file__).resolve().parents[4] / "kb" / "approved"
+
+
+def chunk_text(text: str, *, max_chars: int = 900, overlap: int = 150) -> list[str]:
+    """Split text on paragraph boundaries into overlapping chunks."""
+    paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
+    if not paragraphs:
+        return []
+
+    chunks: list[str] = []
+    current = ""
+    for para in paragraphs:
+        if len(current) + len(para) + 2 <= max_chars:
+            current = f"{current}\n\n{para}".strip()
+        else:
+            if current:
+                chunks.append(current)
+                tail = current[-overlap:] if overlap > 0 else ""
+                current = f"{tail}\n\n{para}".strip() if tail else para
+            else:
+                chunks.append(para[:max_chars])
+                current = para[max(0, max_chars - overlap) :]
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+def load_approved_kb_from_disk(
+    doc_store: DocumentStore,
+    vector_store: VectorStore,
+    embedder: Embedder,
+    *,
+    approved_dir: Path | None = None,
+) -> int:
+    """Load ONLY status='approved' documents from kb/approved/*.json.
+
+    Drafts in kb/drafts/ (draft_unreviewed) are never loaded or indexed.
+    """
+    target_dir = approved_dir or DEFAULT_KB_APPROVED_DIR
+    if not target_dir.exists():
+        return 0
+
+    loaded = 0
+    for path in sorted(target_dir.glob("*.json")):
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if raw.get("status") != "approved":
+            continue
+        doc = KBDocument(
+            id=str(raw["id"]),
+            source=str(raw["source"]),
+            url=str(raw["url"]),
+            title=str(raw["title"]),
+            lang=str(raw.get("lang", "en")),
+            version=str(raw["version"]),
+            fetched_at=str(raw["fetched_at"]),
+            content_hash=str(raw["content_hash"]),
+            status="approved",
+        )
+        parts = chunk_text(str(raw["text"]))
+        chunks: list[KBChunk] = []
+        for idx, part in enumerate(parts):
+            cid = f"{doc.id}_c{idx}"
+            ch = KBChunk(
+                id=cid,
+                document_id=doc.id,
+                section=f"section_{idx + 1}",
+                text=part,
+                lang=doc.lang,
+                source=doc.source,
+                url=doc.url,
+                title=doc.title,
+                version=doc.version,
+                fetched_at=doc.fetched_at,
+                content_hash=doc.content_hash,
+                status="approved",
+            )
+            chunks.append(ch)
+            vector_store.upsert(cid, embedder.embed(part))
+        doc_store.add_document(doc, chunks)
+        loaded += 1
+    return loaded

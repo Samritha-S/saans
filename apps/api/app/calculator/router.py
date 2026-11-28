@@ -46,9 +46,15 @@ async def get_daily_impact(
     ]
 
     exp_base = calc_time_weighted_exposure(
-        baseline_segs, scenario_label="Baseline daily PM2.5 exposure"
+        baseline_segs,
+        scenario_label="Baseline daily PM2.5 exposure",
+        uses_default_hours=True,
     )
-    exp_plan = calc_time_weighted_exposure(plan_segs, scenario_label="Plan daily PM2.5 exposure")
+    exp_plan = calc_time_weighted_exposure(
+        plan_segs,
+        scenario_label="Plan daily PM2.5 exposure",
+        uses_default_hours=True,
+    )
     plan_avg = float(exp_plan.metadata.get("avg_pm25", indoor_pm25))
     cig = calc_cigarette_equivalent(avg_pm25_24h=plan_avg)
 

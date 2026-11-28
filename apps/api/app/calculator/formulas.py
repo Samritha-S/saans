@@ -86,6 +86,7 @@ def calc_time_weighted_exposure(
     *,
     scenario_label: str = "Time-weighted PM2.5 exposure",
     stale_data: bool = False,
+    uses_default_hours: bool = False,
     store: CalcResultStore | None = None,
 ) -> CalcResult:
     """Compute time-weighted PM2.5 exposure (ug*h/m3) and inhaled dose."""
@@ -102,16 +103,25 @@ def calc_time_weighted_exposure(
     avg_pm25 = total_exposure / total_hours if total_hours > 0 else 0.0
     total_dose = sum(s.pm25 * s.hours * vr_map[s.activity].value for s in segments)
 
+    extra_assumptions = [f"Total duration {round(total_hours, 2)} h"]
+    if uses_default_hours:
+        extra_assumptions.append("Hours spent outdoors/indoors are default, not your routine.")
+
     return _finalize_result(
         kind="exposure",
         value=total_exposure,
         unit="ug*h/m3",
         label=scenario_label,
         inputs={"segments": [s.model_dump() for s in segments]},
-        assumptions=[f"Total duration {round(total_hours, 2)} h"],
+        assumptions=extra_assumptions,
         used_constants=used,
-        stale_data=stale_data,
-        metadata={"avg_pm25": round(avg_pm25, 2), "inhaled_dose_ug": round(total_dose, 2)},
+        has_missing_or_default_inputs=uses_default_hours,
+        stale_data=stale_data or uses_default_hours,
+        metadata={
+            "avg_pm25": round(avg_pm25, 2),
+            "inhaled_dose_ug": round(total_dose, 2),
+            "uses_default_hours": uses_default_hours,
+        },
         store=store,
     )
 

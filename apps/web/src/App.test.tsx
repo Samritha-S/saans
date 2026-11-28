@@ -136,6 +136,12 @@ describe('AirWise Web App', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Impact$/i }));
     expect(await screen.findByRole('heading', { name: /Your Daily Exposure/i })).toBeTruthy();
 
+    fireEvent.click(screen.getByRole('button', { name: /^Chat$/i }));
+    expect(await screen.findByRole('heading', { name: /AirWise Assistant/i })).toBeTruthy();
+    expect(screen.getByText(/Demo mode, scripted answers/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Clear chat/i })).toBeTruthy();
+    expect(screen.getByText('If this is an emergency, call 112.')).toBeTruthy();
+
     fireEvent.click(screen.getByRole('button', { name: /Setup Profile/i }));
     expect(screen.getByRole('heading', { name: /Quick Family Setup/i })).toBeTruthy();
 

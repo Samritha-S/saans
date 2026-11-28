@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   fetchCurrentAir,
   fetchDailyImpact,
@@ -17,7 +17,11 @@ import { FIXTURE_AIR, FIXTURE_DAILY_IMPACT, makeFixtureForecast } from './data/f
 import { t } from './i18n';
 import type { CurrentAirData, ForecastData, OnboardingProfile } from './types/airwise';
 
-type Route = 'dashboard' | 'plan' | 'impact' | 'onboarding' | 'settings';
+const ChatScreen = lazy(() =>
+  import('./components/ChatScreen').then((m) => ({ default: m.ChatScreen })),
+);
+
+type Route = 'dashboard' | 'plan' | 'impact' | 'chat' | 'onboarding' | 'settings';
 type TextSize = 'normal' | 'large' | 'xlarge';
 
 const DEFAULT_PROFILE: OnboardingProfile = {
@@ -143,6 +147,7 @@ export function App() {
               ['dashboard', t('navDashboard')],
               ['plan', "Today's Plan"],
               ['impact', 'Impact'],
+              ['chat', 'Chat'],
               ['onboarding', t('navOnboarding')],
               ['settings', 'Settings & Privacy'],
             ] as const
@@ -201,6 +206,17 @@ export function App() {
           />
         )}
         {route === 'impact' && <ImpactScreen impact={dailyImpact} loading={loading} />}
+        {route === 'chat' && (
+          <Suspense
+            fallback={
+              <section className="card">
+                <p>Loading chat…</p>
+              </section>
+            }
+          >
+            <ChatScreen city={profile.city} />
+          </Suspense>
+        )}
         {route === 'onboarding' && (
           <OnboardingFlow
             initial={profile}
