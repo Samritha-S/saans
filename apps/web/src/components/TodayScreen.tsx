@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { Suspense, lazy, useMemo } from 'react';
 import type { ApiDailyPlan } from '../api/client';
 import type { CurrentAirData, DailyImpactSummary, ForecastData } from '../types/airwise';
 import { cleanCopy } from '../utils/copy';
@@ -8,7 +8,8 @@ import { ConfidenceText } from './ui/ConfidenceText';
 import { Expander } from './ui/Expander';
 import { GlanceRow } from './ui/GlanceRow';
 import { Hero } from './ui/Hero';
-import { LineChart } from './ui/LineChart';
+
+const LineChart = lazy(() => import('./ui/LineChart').then((m) => ({ default: m.LineChart })));
 
 interface TodayScreenProps {
   city: string;
@@ -221,11 +222,13 @@ export function TodayScreen({
         {/* 4. Forecast chart */}
         {!simpleMode && (
           <>
-            <LineChart
-              points={forecast.hours}
-              bestStartTs={forecast.best_window?.start}
-              bestEndTs={forecast.best_window?.end}
-            />
+            <Suspense fallback={<div className="h-44 bg-paper-2" />}>
+              <LineChart
+                points={forecast.hours}
+                bestStartTs={forecast.best_window?.start}
+                bestEndTs={forecast.best_window?.end}
+              />
+            </Suspense>
             {forecast.stagnation_note && (
               <p className="mt-2 mb-0 text-[15px] text-ink-2">{forecast.stagnation_note}</p>
             )}

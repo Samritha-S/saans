@@ -92,10 +92,7 @@ export const AirDayRibbon = memo(function AirDayRibbon({
         <div
           role="group"
           aria-label={`${title || 'Air quality'} hourly air quality blocks`}
-          className="grid gap-[2px]"
-          style={{
-            gridTemplateColumns: `repeat(${slice.length}, minmax(0, 1fr))`,
-          }}
+          className={`grid gap-[2px] ${compact ? 'grid-cols-24' : 'grid-cols-12 md:grid-cols-24'}`}
         >
           {slice.map((h, idx) => {
             const aqi = h.aqi ?? pm25ToApproxAqi(h.pm25);

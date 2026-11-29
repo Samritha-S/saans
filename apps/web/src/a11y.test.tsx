@@ -3,8 +3,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App } from './App';
 import { ChatScreen } from './components/ChatScreen';
+import { CommunityScreen } from './components/CommunityScreen';
+import { ImpactScreen } from './components/ImpactScreen';
 import { IndoorScreen } from './components/IndoorScreen';
+import { MoreScreen } from './components/MoreScreen';
+import { OnboardingFlow } from './components/OnboardingFlow';
+import { PlanScreen } from './components/PlanScreen';
+import { SettingsScreen } from './components/SettingsScreen';
 import { FIXTURE_AIR, makeFixtureForecast } from './data/fixtures';
+import type { OnboardingProfile } from './types/airwise';
 
 async function expectNoAxeViolations(container: HTMLElement) {
   const results = await axe.run(container, {
@@ -55,7 +62,64 @@ describe('Accessibility and Offline PWA', () => {
 
     const chatRender = render(<ChatScreen city="Delhi" />);
     await expectNoAxeViolations(chatRender.container);
-  });
+    chatRender.unmount();
+
+    const sampleProfile: OnboardingProfile = {
+      city: 'Delhi',
+      pincode: '110001',
+      anonymousOnly: true,
+      consentLocation: false,
+      consentHealth: false,
+      householdSize: 2,
+      members: [{ ageBand: '18-59', respiratory: null, pregnant: null, cardiac: null }],
+      commuteMode: 'two_wheeler',
+      cookingFuel: 'lpg',
+      hasPurifier: false,
+      budgetBand: 'low',
+      sensitivityLevel: 'general',
+    };
+
+    for (const [textSize, contrast] of [
+      ['normal', 'normal'],
+      ['xlarge', 'normal'],
+      ['normal', 'high'],
+    ] as const) {
+      document.documentElement.dataset.textSize = textSize;
+      document.documentElement.dataset.contrast = contrast;
+      const screens = [
+        render(<CommunityScreen city="Delhi" />),
+        render(
+          <PlanScreen
+            plan={null}
+            forecast={makeFixtureForecast('Delhi')}
+            loading={false}
+            offlineFallback={false}
+            onActionStatus={vi.fn()}
+          />,
+        ),
+        render(<ImpactScreen impact={null} loading={false} city="Delhi" />),
+        render(
+          <MoreScreen
+            textSize={textSize}
+            highContrast={contrast === 'high'}
+            simpleMode={false}
+            onTextSizeChange={vi.fn()}
+            onToggleHighContrast={vi.fn()}
+            onToggleSimpleMode={vi.fn()}
+            onNavigateSubView={vi.fn()}
+          />,
+        ),
+        render(<SettingsScreen profile={sampleProfile} onProfileChange={vi.fn()} />),
+        render(<OnboardingFlow initial={sampleProfile} onComplete={vi.fn()} />),
+      ];
+      for (const s of screens) {
+        await expectNoAxeViolations(s.container);
+        s.unmount();
+      }
+    }
+    delete document.documentElement.dataset.textSize;
+    delete document.documentElement.dataset.contrast;
+  }, 15000);
 
   it('shows offline banner with cached data age and disables chat when offline', async () => {
     localStorage.setItem(

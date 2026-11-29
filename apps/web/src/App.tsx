@@ -194,12 +194,6 @@ export function App() {
       setError(null);
       try {
         const initialPm25 = (FIXTURE_AIR[profile.city] ?? FIXTURE_AIR.Delhi).pollutants.pm25 ?? 90;
-        const impactPromise = fetchDailyImpact(initialPm25, Math.round(initialPm25 * 0.45)).then(
-          (d) => {
-            if (!cancelled) setDailyImpact(d);
-            return d;
-          },
-        );
         const [liveAir, liveForecast, livePlan, initialImpact] = await Promise.all([
           fetchCurrentAir(profile.city),
           fetchForecast(profile.city),
@@ -213,7 +207,7 @@ export function App() {
             cookingFuel: profile.cookingFuel,
             budgetBand: profile.budgetBand,
           }),
-          impactPromise,
+          fetchDailyImpact(initialPm25, Math.round(initialPm25 * 0.45)),
         ]);
         if (cancelled) return;
         const pm25 = liveAir.pollutants.pm25 ?? 90;
