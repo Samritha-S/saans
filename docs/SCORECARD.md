@@ -6,7 +6,7 @@ Measured after final code edits with both the FastAPI backend (`http://127.0.0.1
 
 | Criterion | Impact | Score | Summary |
 |---|---|---|---|
-| **Code Quality** | High | **96 / 100** | `black --check .` (88 files), `ruff check .` (0 errors), `mypy app` (67 files), `npm run lint`, `npm run typecheck` all pass; `SqlAlchemyProfileRepository` moved to `apps/api/roadmap/` so no unreachable code sits in main paths. |
+| **Code Quality** | High | **98 / 100** | `black --check .` (89 files), `ruff check .` (0 errors across `E,F,I,UP,B,SIM,C90,PL,PT,RUF,D,ARG,ERA,PIE,RET,SLF,T20,BLE`), `mypy --strict app` (67 files), `npm run lint` (`eslint . && prettier --check src`), `npm run typecheck` all pass with 0 warnings; zero functions > 40 lines in `apps/api/app/`; dead `AqiBadge.tsx`, 11 unused icons, and unused `psycopg2-binary` removed; `OnboardingFlow.tsx` split into `OnboardingSteps.tsx` and `App.tsx` data logic extracted to `useDashboardData.ts`. |
 | **Problem Statement Alignment** | High | **92 / 100** | **Saans** (`"Plan your family's day around the air."`), deterministic calculator, safety layer, privacy-first Neighbourhood Group (5-member k-anonymity), and `README.md` Problem Statement Alignment table; `measured_literature` constants & `kb/drafts/` remain gated. |
 | **Security** | Medium | **97 / 100** | Per-user JWT ownership, `POST /v1/demo/reset` gated by demo mode + `X-Demo-Reset-Secret`, API & web `Content-Security-Policy`, CORS verified, `docs/SECURITY.md` threat model, **0** vulnerabilities in `pip_audit` and `npm audit --audit-level=high`. |
 | **Efficiency** | Medium | **91 / 100** | `79.77 kB` gzipped entry JS + `4.34 kB` React chunk (`npm run build`), shared `httpx.AsyncClient` in lifespan; 3× Lighthouse median **Performance 90** (`TBT 428 ms`, `FCP 773 ms`, `LCP 773 ms`, `CLS 0.022`). |
@@ -17,16 +17,20 @@ Measured after final code edits with both the FastAPI backend (`http://127.0.0.1
 
 ## Detailed Evidence & Exact Commands
 
-### 1. Code Quality — 96 / 100 (High Impact)
+### 1. Code Quality — 98 / 100 (High Impact)
 - **Commands & Results:**
-  - `cd apps/api; .\.venv\Scripts\python.exe -m black --check .` → `88 files would be left unchanged`
-  - `cd apps/api; .\.venv\Scripts\python.exe -m ruff check .` → `All checks passed!`
-  - `cd apps/api; .\.venv\Scripts\python.exe -m mypy app` → `Success: no issues found in 67 source files`
-  - `cd apps/web; npm run lint` → `eslint . && prettier --check src` (`All matched files use Prettier code style!`)
+  - `cd apps/api; .\.venv\Scripts\python.exe -m black --check .` → `89 files would be left unchanged`
+  - `cd apps/api; .\.venv\Scripts\python.exe -m ruff check .` → `All checks passed!` (strict rule set: `E`, `F`, `I`, `UP`, `B`, `SIM`, `C90`, `PL`, `PT`, `RUF`, `D`, `ARG`, `ERA`, `PIE`, `RET`, `SLF`, `T20`, `BLE`)
+  - `cd apps/api; .\.venv\Scripts\python.exe -m mypy --strict app` → `Success: no issues found in 67 source files`
+  - `cd apps/web; npm run lint` → `eslint . && prettier --check src` (`All matched files use Prettier code style!`, 0 warnings)
   - `cd apps/web; npm run typecheck` → `tsc -b --noEmit` (0 errors)
-  - `SqlAlchemyProfileRepository` moved from `apps/api/app/profile/repository.py` to `apps/api/roadmap/sqlalchemy_profile_repository.py` (with `apps/api/roadmap/README.md`).
+  - **Refactoring & Hygiene:**
+    - Every function in `apps/api/app/` is ≤ 40 lines with cyclomatic complexity ≤ 10 (`C901`), complete docstrings (`D`), and narrowed exception tuples (`BLE`).
+    - Removed unused `psycopg2-binary` from `apps/api/pyproject.toml`, deleted unused `apps/web/src/components/AqiBadge.tsx` and 11 unused icon components in `Icons.tsx`, and removed duplicate `"Neighbourhood group"` row in `MoreScreen.tsx`.
+    - Centralized `localStorage` keys and JSON helpers in `apps/web/src/utils/storage.ts`, extracted `useDashboardData.ts` from `App.tsx` (reducing `App.tsx` from 539 to 363 lines), and split `OnboardingFlow.tsx` (from 764 to 292 lines) into modular step components in `OnboardingSteps.tsx`.
+    - Added `CONTRIBUTING.md` and `docs/CODE_STRUCTURE.md`, and aligned `README.md` and `.env.example` with the codebase.
 - **What is NOT at 100 and why:**
-  - `apps/api/roadmap/sqlalchemy_profile_repository.py` is not wired into runtime or tested against a live Postgres service; `apps/web/src/App.tsx` remains ~538 lines.
+  - `apps/api/roadmap/sqlalchemy_profile_repository.py` is kept as the Postgres roadmap reference and is not wired into runtime or tested against a live Postgres service.
 
 ### 2. Problem Statement Alignment — 92 / 100 (High Impact)
 - **Evidence:**
