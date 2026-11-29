@@ -1,4 +1,4 @@
-# AirWise 5-Minute Demo Script
+# Saans 5-Minute Demo Script
 
 Start the stack from the repository root:
 

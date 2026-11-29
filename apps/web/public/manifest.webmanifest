@@ -1,10 +1,14 @@
 {
-  "name": "AirWise - Air Quality & Smog Assistant",
-  "short_name": "AirWise",
-  "description": "Local air quality dashboard, daily protective plan, exposure calculator, and grounded assistant.",
+  "name": "Saans",
+  "short_name": "Saans",
+  "description": "Plan your family's day around the air.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#faf8f4",
+  "background_color": "#f7f3ea",
   "theme_color": "#0f766e",
-  "icons": []
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
 }

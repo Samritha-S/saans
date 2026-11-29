@@ -52,7 +52,7 @@ export function ImpactScreen({
               metadata: {},
             },
             share_text:
-              `AirWise Weekly Summary (${city}): completed 4/7 protective steps, ` +
+              `Saans Weekly Summary (${city}): completed 4/7 protective steps, ` +
               'weekly score 39/100 (rough estimate). Estimate based on a default routine, not your actual day.',
             uses_default_hours: true,
             routine_note: 'Estimate based on a default routine, not your actual day.',

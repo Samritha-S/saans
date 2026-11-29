@@ -1,4 +1,4 @@
-const CACHE_NAME = 'airwise-shell-v1';
+const CACHE_NAME = 'saans-shell-v1';
 const SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {

@@ -247,7 +247,7 @@ export function ChatScreen({ city, isOffline = false }: ChatScreenProps) {
           className="m-0 text-[22px] font-bold md:text-[26px]"
           style={{ fontFamily: 'var(--font-display)' }}
         >
-          AirWise Assistant
+          Saans Assistant
         </h1>
         <button
           type="button"
@@ -317,7 +317,7 @@ export function ChatScreen({ city, isOffline = false }: ChatScreenProps) {
         {messages.map((msg) => (
           <article key={msg.id} className="border-t border-rule pt-3">
             <div className="mb-1 text-[13px] font-medium text-ink-2">
-              {msg.role === 'user' ? 'You' : 'AirWise'}
+              {msg.role === 'user' ? 'You' : 'Saans'}
               {msg.streaming ? ' · typing…' : ''}
             </div>
             <p
@@ -373,7 +373,7 @@ export function ChatScreen({ city, isOffline = false }: ChatScreenProps) {
         className="sticky bottom-[60px] flex gap-2 border-t border-rule bg-paper pt-3 pb-2 md:static"
       >
         <label htmlFor="chat-input" className="sr-only">
-          Ask AirWise
+          Ask Saans
         </label>
         <input
           id="chat-input"

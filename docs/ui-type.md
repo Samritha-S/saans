@@ -1,4 +1,4 @@
-# AirWise Typography Rationale
+# Saans Typography Rationale
 
 - **Pairing:** **Plus Jakarta Sans** (700) for the giant AQI display numeral and section headings, paired with **IBM Plex Sans** (400, 500) for body copy, labels, and tabular data.
 - **Why:** Plus Jakarta Sans gives clear, confident geometric numerals at 96–160 px, while IBM Plex Sans has open apertures and clean tabular figures (`font-variant-numeric: tabular-nums`) that stay legible at 17–18 px in bright sun and on low-end Android screens.

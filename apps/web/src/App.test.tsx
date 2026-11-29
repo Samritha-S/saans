@@ -105,7 +105,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('AirWise Web App', () => {
+describe('Saans Web App', () => {
   it('renders Today hero with AQI, verdict, persistent 112 & prototype footer, and rough estimate', async () => {
     render(<App />);
     expect(await screen.findByRole('status', { name: /AQI 348, Very Poor/i })).toBeTruthy();
@@ -133,7 +133,7 @@ describe('AirWise Web App', () => {
     expect(await screen.findByRole('heading', { name: /Today's Plan/i })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /^Ask$/i }));
-    expect(await screen.findByRole('heading', { name: /AirWise Assistant/i })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /Saans Assistant/i })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /^Impact$/i }));
     expect(await screen.findByRole('heading', { name: /Your Daily Exposure/i })).toBeTruthy();

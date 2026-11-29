@@ -80,7 +80,7 @@ describe('ImpactScreen', () => {
             uses_default_hours: true,
             routine_note: 'Estimate based on a default routine, not your actual day.',
             share_text:
-              'AirWise Weekly Summary (Delhi): completed 4/7 protective steps, weekly score 39/100 (rough estimate). Estimate based on a default routine, not your actual day.',
+              'Saans Weekly Summary (Delhi): completed 4/7 protective steps, weekly score 39/100 (rough estimate). Estimate based on a default routine, not your actual day.',
           }),
           { status: 200 },
         );

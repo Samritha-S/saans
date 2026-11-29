@@ -335,6 +335,17 @@ export function App() {
         aria-label="Primary"
         className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-5 border-t border-rule bg-paper md:sticky md:top-0 md:h-screen md:w-[200px] md:shrink-0 md:grid-cols-1 md:content-start md:gap-2 md:border-t-0 md:border-r md:px-3 md:py-5"
       >
+        <div className="hidden px-3 pb-3 md:block">
+          <div
+            className="inline-block border-b-2 border-saffron pb-0.5 text-[22px] font-bold tracking-tight text-ink"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            Saans
+          </div>
+          <p className="mt-1 mb-0 text-[13px] text-ink-2">
+            Plan your family&apos;s day around the air.
+          </p>
+        </div>
         {navItems.map((item) => {
           const isActive = activePrimary === item.key;
           return (
@@ -358,6 +369,17 @@ export function App() {
 
       <div className="flex flex-1 flex-col">
         <main id="main-content" tabIndex={-1} className="flex-1 py-4 pb-8">
+          <div className="mx-auto mb-2 flex max-w-[960px] items-baseline justify-between px-5 md:hidden">
+            <span
+              className="inline-block border-b-2 border-saffron pb-0.5 text-[18px] font-bold tracking-tight text-ink"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              Saans
+            </span>
+            <span className="text-[13px] text-ink-2">
+              Plan your family&apos;s day around the air.
+            </span>
+          </div>
           {(isOffline || offlineCached) && (
             <div className="mx-auto max-w-[960px] px-5">
               <OfflineLine timeLabel={`${formatTimeIST(new Date(cachedAtMs))} IST`} />

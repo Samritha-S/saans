@@ -1,6 +1,10 @@
-# AirWise
+# Saans
 
-GenAI assistant helping families navigate severe winter smog and urban air pollution.
+> **Plan your family's day around the air.**
+
+GenAI assistant helping families and communities navigate severe winter smog and urban air pollution.
+
+**About Saans:** Saans (Hindi for breath) helps families plan their day around the air — combining local air quality, low-emission routines, indoor air hacks, and privacy-first neighbourhood totals.
 
 ## Structure
 

@@ -195,6 +195,10 @@ export function MoreScreen({
               &ldquo;rough estimate&rdquo; means default routine assumptions or unverified constants
               were used.
             </p>
+            <p className="m-0">
+              <strong className="text-ink">About Saans:</strong> Saans (Hindi for breath) helps
+              families plan their day around the air.
+            </p>
           </div>
         </Expander>
 

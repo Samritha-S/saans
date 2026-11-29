@@ -1,4 +1,4 @@
-# AirWise UI Components (Phase U1)
+# Saans UI Components (Phase U1)
 
 Reusable, token-driven primitives under `apps/web/src/components/ui/` (zero purple, zero pills/badges, zero gradients, zero shadows):
 

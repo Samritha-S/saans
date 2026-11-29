@@ -1,4 +1,4 @@
-# AirWise First-Time User Friction Log
+# Saans First-Time User Friction Log
 
 Walkthrough conducted at **375×812** mobile viewport and **Extra Large (`xlarge`)** text size against the live API (`http://127.0.0.1:8000`) and Web app.
 

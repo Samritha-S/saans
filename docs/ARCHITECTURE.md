@@ -1,6 +1,6 @@
-# AirWise Architecture
+# Saans Architecture
 
-AirWise is built around one core rule: **the LLM explains, and deterministic code calculates**.
+Saans is built around one core rule: **the LLM explains, and deterministic code calculates**.
 
 ```mermaid
 flowchart LR

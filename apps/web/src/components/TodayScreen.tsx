@@ -328,6 +328,10 @@ export const TodayScreen = memo(function TodayScreen({
                 estimate&rdquo; means modeled with verified factors; &ldquo;rough estimate&rdquo;
                 means default routine assumptions or unverified literature constants were used.
               </p>
+              <p className="m-0 text-ink-2">
+                <strong className="text-ink">About Saans:</strong> Saans (Hindi for breath) helps
+                families plan their day around the air.
+              </p>
             </div>
           </Expander>
         </div>
