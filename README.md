@@ -14,6 +14,8 @@ GenAI assistant helping families and communities navigate severe winter smog and
 - `prompts` — Versioned LLM prompt assets
 - `kb` — Curated, approved knowledge base documents
 - `infra` — Docker Compose and infrastructure configs
+- `docs` — Architecture (`docs/ARCHITECTURE.md`), folder layout (`docs/CODE_STRUCTURE.md`), security (`docs/SECURITY.md`), and scorecard (`docs/SCORECARD.md`)
+- `CONTRIBUTING.md` — How to run, test, and lint the backend and web app
 
 ## Quickstart (Fresh Clone)
 
@@ -44,11 +46,11 @@ GenAI assistant helping families and communities navigate severe winter smog and
 
 | Problem Statement Phrase | Web Screen(s) | API Route(s) | Automated Test(s) | Known Limits |
 |---|---|---|---|---|
-| **Low-emission daily routines** | `Today` & `Plan` (`TodayScreen.tsx`, `PlanScreen.tsx`) | `GET /v1/plan/today`, `POST /v1/plan/actions/{id}/status` | `apps/api/tests/test_plan_endpoints.py`, `apps/api/tests/test_assistant_and_planner.py` | Rule-based routine templates; no live calendar integration |
-| **Indoor air quality hacks** | `Indoor` (`IndoorScreen.tsx`) & `Ask` (`ChatScreen.tsx`) | `POST /v1/chat`, `POST /v1/impact/estimate` | `apps/api/tests/test_kb_retrieval.py`, `apps/api/tests/test_calculator.py` | Filter/CADR math uses documented indoor-box assumptions |
+| **Low-emission daily routines** | `Today` & `Plan` (`TodayScreen.tsx`, `PlanScreen.tsx`) | `GET /v1/plan/today`, `POST /v1/plan/actions/{action_id}` | `apps/api/tests/test_plan_endpoints.py`, `apps/api/tests/test_assistant_and_planner.py` | Rule-based routine templates; no live calendar integration |
+| **Indoor air quality hacks** | `Indoor` (`IndoorScreen.tsx`) & `Ask` (`ChatScreen.tsx`) | `POST /v1/chat`, `GET /v1/impact/purifier` | `apps/api/tests/test_kb_retrieval.py`, `apps/api/tests/test_calculator.py` | Filter/CADR math uses documented indoor-box assumptions |
 | **Sustainable alternatives** | `Plan` & `More -> Community` (`PlanScreen.tsx`, `CommunityScreen.tsx`) | `GET /v1/plan/today`, `POST /v1/community/groups/{code}/challenge` | `apps/api/tests/test_plan_endpoints.py`, `apps/api/tests/test_community.py` | Alternatives are curated per city/lifestyle rather than priced dynamically |
 | **Tailored to location and lifestyle** | `Setup` (`OnboardingFlow.tsx`), `Settings` (`SettingsScreen.tsx`) | `PUT /v1/profile`, `GET /v1/air/current`, `GET /v1/air/forecast` | `apps/api/tests/test_profile_and_privacy.py`, `apps/api/tests/test_air_endpoints.py` | City lookup covers curated Indian cities + coarse ~1.1 km cells |
-| **Clearly explaining direct impact** | `Impact` (`ImpactScreen.tsx`) & `Ask` citations | `GET /v1/impact/daily`, `POST /v1/impact/estimate` | `apps/api/tests/test_calculator.py`, `apps/api/tests/test_chat_endpoint.py` | Calculator numbers use deterministic equations; `measured_literature` constants are unverified placeholders |
+| **Clearly explaining direct impact** | `Impact` (`ImpactScreen.tsx`) & `Ask` citations | `GET /v1/impact/daily`, `GET /v1/summary/weekly` | `apps/api/tests/test_calculator.py`, `apps/api/tests/test_chat_endpoint.py` | Calculator numbers use deterministic equations; `measured_literature` constants are unverified placeholders |
 | **Families and communities** | `Setup` household members, `More -> Community` (`CommunityScreen.tsx`) | `PUT /v1/profile`, `POST /v1/community/groups`, `POST /v1/community/groups/join` | `apps/api/tests/test_community.py`, `apps/web/src/components/CommunityScreen.test.tsx` | Aggregates suppressed below 5 members; groups are aggregate-only in memory |
 
 ## Accessibility

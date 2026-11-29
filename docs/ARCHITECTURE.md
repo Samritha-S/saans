@@ -33,3 +33,4 @@ flowchart LR
 - **No live push delivery yet:** Alert subscriptions, thresholds (`100` elevated / `200` general), `22:00–06:00` quiet hours, and `3/day` caps run in memory without VAPID sending.
 - **Demo mode by default:** Chat shows `"Demo mode: scripted answers."` unless `LLM_API_KEY` is set in `apps/api/.env`.
 - **Unverified constants & draft KB:** `measured_literature` constants remain `verified: false`, `kb/drafts/` guides are excluded until reviewed, and the chat assistant supports English only.
+- **Code structure:** See [CODE_STRUCTURE.md](./CODE_STRUCTURE.md) for the folder-by-folder map of the repository.
