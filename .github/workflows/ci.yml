@@ -29,6 +29,8 @@ jobs:
       - name: Type-check
         run: mypy app
       - name: Unit tests & core coverage
+        env:
+          APP_ENV: test
         run: pytest --cov=app/safety --cov=app/calculator --cov=app/planner --cov=app/community --cov=app/core --cov-report=term-missing --cov-fail-under=70
       - name: Dependency vulnerability scan
         run: pip-audit
