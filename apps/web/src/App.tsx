@@ -190,7 +190,6 @@ export function App() {
   useEffect(() => {
     let cancelled = false;
     async function loadData() {
-      setLoading(true);
       setError(null);
       try {
         const initialPm25 = (FIXTURE_AIR[profile.city] ?? FIXTURE_AIR.Delhi).pollutants.pm25 ?? 90;

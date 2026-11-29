@@ -92,7 +92,7 @@ export const AirDayRibbon = memo(function AirDayRibbon({
         <div
           role="group"
           aria-label={`${title || 'Air quality'} hourly air quality blocks`}
-          className={`grid gap-[2px] ${compact ? 'grid-cols-24' : 'grid-cols-12 md:grid-cols-24'}`}
+          className={`grid gap-[2px] ${compact ? 'grid-cols-24' : 'grid-cols-6 sm:grid-cols-12 md:grid-cols-24'}`}
         >
           {slice.map((h, idx) => {
             const aqi = h.aqi ?? pm25ToApproxAqi(h.pm25);
@@ -120,7 +120,8 @@ export const AirDayRibbon = memo(function AirDayRibbon({
                 onClick={() => setSelectedHour(pinLabel ? { ...h, label: pinLabel } : h)}
                 aria-label={`${formatTimeIST(h.ts)}: ${cat}, AQI ${aqi}, PM2.5 ${Math.round(h.pm25)} micrograms per cubic meter${pinLabel ? `, Action: ${pinLabel}` : ''}`}
                 style={{
-                  height: compact ? '28px' : '56px',
+                  height: compact ? '28px' : '44px',
+                  minHeight: compact ? '28px' : '44px',
                   backgroundColor: bg,
                   border: inBest ? '3px solid var(--ink)' : '0px solid transparent',
                   borderTop: isNow

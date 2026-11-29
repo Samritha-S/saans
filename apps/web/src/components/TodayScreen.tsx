@@ -1,4 +1,4 @@
-import { Suspense, lazy, useMemo } from 'react';
+import { Suspense, lazy, memo, useMemo } from 'react';
 import type { ApiDailyPlan } from '../api/client';
 import type { CurrentAirData, DailyImpactSummary, ForecastData } from '../types/airwise';
 import { cleanCopy } from '../utils/copy';
@@ -41,7 +41,7 @@ const POLLUTANT_NAMES: Array<{
   { key: 'o3', label: 'Ozone (O3)', unit: 'µg/m³' },
 ];
 
-export function TodayScreen({
+export const TodayScreen = memo(function TodayScreen({
   city,
   air,
   forecast,
@@ -195,7 +195,11 @@ export function TodayScreen({
         />
 
         {/* 3. Today at a glance */}
-        <section aria-labelledby="glance-heading" className="mt-6 border-t border-rule pt-5">
+        <section
+          aria-labelledby="glance-heading"
+          className="mt-6 border-t border-rule pt-5"
+          style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 240px' }}
+        >
           <h2
             id="glance-heading"
             className="mt-0 mb-2 text-[22px] font-bold md:text-[26px]"
@@ -221,7 +225,7 @@ export function TodayScreen({
 
         {/* 4. Forecast chart */}
         {!simpleMode && (
-          <>
+          <div style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 220px' }}>
             <Suspense fallback={<div className="h-44 bg-paper-2" />}>
               <LineChart
                 points={forecast.hours}
@@ -232,11 +236,15 @@ export function TodayScreen({
             {forecast.stagnation_note && (
               <p className="mt-2 mb-0 text-[15px] text-ink-2">{forecast.stagnation_note}</p>
             )}
-          </>
+          </div>
         )}
 
         {/* 5. Pollutants (plain list; single column unless 3+ items) */}
-        <section aria-labelledby="pollutants-heading" className="mt-6 border-t border-rule pt-5">
+        <section
+          aria-labelledby="pollutants-heading"
+          className="mt-6 border-t border-rule pt-5"
+          style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 260px' }}
+        >
           <h2
             id="pollutants-heading"
             className="mt-0 mb-2 text-[22px] font-bold md:text-[26px]"
@@ -267,7 +275,11 @@ export function TodayScreen({
         </section>
 
         {/* 6. Exposure sentence */}
-        <section aria-labelledby="exposure-heading" className="mt-6 border-t border-rule pt-5">
+        <section
+          aria-labelledby="exposure-heading"
+          className="mt-6 border-t border-rule pt-5"
+          style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 140px' }}
+        >
           <h2
             id="exposure-heading"
             className="mt-0 mb-2 text-[22px] font-bold md:text-[26px]"
@@ -290,7 +302,10 @@ export function TodayScreen({
         </section>
 
         {/* 7. About this data expander */}
-        <div className="mt-4">
+        <div
+          className="mt-4"
+          style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 64px' }}
+        >
           <Expander label="About this data">
             <div className="grid gap-3 text-[15px]">
               <p className="m-0">
@@ -319,4 +334,4 @@ export function TodayScreen({
       </div>
     </div>
   );
-}
+});
