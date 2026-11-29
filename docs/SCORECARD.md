@@ -10,7 +10,7 @@ Measured after final code edits with both the FastAPI backend (`http://127.0.0.1
 | **Problem Statement Alignment** | High | **92 / 100** | **Saans** (`"Plan your family's day around the air."`), deterministic calculator, safety layer, privacy-first Neighbourhood Group (5-member k-anonymity), and `README.md` Problem Statement Alignment table; `measured_literature` constants & `kb/drafts/` remain gated. |
 | **Security** | Medium | **97 / 100** | Per-user JWT ownership, `POST /v1/demo/reset` gated by demo mode + `X-Demo-Reset-Secret`, API & web `Content-Security-Policy`, CORS verified, `docs/SECURITY.md` threat model, **0** vulnerabilities in `pip_audit` and `npm audit --audit-level=high`. |
 | **Efficiency** | Medium | **91 / 100** | `79.77 kB` gzipped entry JS + `4.34 kB` React chunk (`npm run build`), shared `httpx.AsyncClient` in lifespan; 3× Lighthouse median **Performance 90** (`TBT 428 ms`, `FCP 773 ms`, `LCP 773 ms`, `CLS 0.022`). |
-| **Testing** | Low | **96 / 100** | **400 passed** API tests (**95.20%** core coverage, CI gate `70%`), **13 files / 27 passed** Web tests (**71.1%** stmts / **72.6%** lines), including Redis `RateLimiter` stub, `GeminiLLMAdapter` `MockTransport`, and community brute-force tests. |
+| **Testing** | Low | **96 / 100** | **404 passed** API tests (**95.26%** core coverage, CI gate `70%`), **13 files / 27 passed** Web tests (**71.1%** stmts / **72.6%** lines), including Redis `RateLimiter` stub, `GeminiLLMAdapter` `MockTransport`, recorded Gemini JSON fixtures, OpenAQ key-skip, and community brute-force tests. |
 | **Accessibility** | Low | **99 / 100** | 3× Lighthouse median **Accessibility 100**, `a11y.test.tsx` **5/5 passed** (`axe-core`, offline, keyboard skip link + `Escape` sheet close, `prefers-reduced-motion: reduce`), `README.md` Accessibility statement. |
 
 ---
@@ -61,10 +61,13 @@ Measured after final code edits with both the FastAPI backend (`http://127.0.0.1
 
 ### 5. Testing — 96 / 100 (Low Impact)
 - **Commands & Results:**
-  - `cd apps/api; .\.venv\Scripts\python.exe -m pytest -q --cov=app/safety --cov=app/calculator --cov=app/planner --cov=app/community --cov=app/core --cov-report=term-missing --cov-fail-under=70` → **400 passed**, **95.20%** core coverage (enforced at `>= 70%` in `.github/workflows/ci.yml`).
-  - `cd apps/web; npx vitest run --coverage` → **13 test files, 27 passed** in `84.08s`, **71.1% statements / 71.05% branches / 63.52% funcs / 72.6% lines** (`fileParallelism: false` in `vite.config.ts`).
+  - `cd apps/api; .\.venv\Scripts\python.exe -m pytest -q` → **404 passed** (`95.26%` core coverage on `--cov=app/safety --cov=app/calculator --cov=app/planner --cov=app/community --cov=app/core`), including recorded Gemini structured-JSON fixture tests (valid, malformed, missing sources, hallucinated ID), widened topic-filter tests, and OpenAQ key-skip test.
+  - `cd apps/web; npm run lint && npm run typecheck && npm test` → **13 test files, 27 passed** (`71.1%` stmts / `72.6%` lines with `--coverage`).
+  - `scripts/live_chat_smoke.py` (with `LLM_API_KEY` set):
+    - Off-topic (4): `correctly_blocked=4, missed=0`.
+    - On-topic (19): `wrongly_blocked=0`; before free-tier Gemini `429 Too Many Requests` quota exhaustion, every live Gemini call that returned `200 OK` passed with citations (`0` validator rejections); `2` questions (`WHO 24-hour guideline` and `HEPA vs regular filters`) exited at `if not hits:` (`no_kb_hits` honest fallback) with no LLM call. Remaining calls hit Gemini `429 Too Many Requests` (`llm_unavailable` fallback).
 - **What is NOT at 100 and why:**
-  - `RateLimiter` Redis path is tested with a stubbed async client and `GeminiLLMAdapter` with `httpx.MockTransport`, not live Redis/Gemini/Postgres services; `MoreScreen.tsx` (`25%`) and `OnboardingFlow.tsx` (`46.42%`) have lower statement coverage than core screens.
+  - `RateLimiter` Redis path is tested with a stubbed async client and `GeminiLLMAdapter` with `httpx.MockTransport` / recorded fixtures, not live Redis/Postgres services; free-tier Gemini `429` quota prevented all 17 KB-covered smoke questions from completing in a single burst; `MoreScreen.tsx` (`25%`) and `OnboardingFlow.tsx` (`46.42%`) have lower statement coverage than core screens.
 
 ### 6. Accessibility — 99 / 100 (Low Impact)
 - **Commands & Results:**

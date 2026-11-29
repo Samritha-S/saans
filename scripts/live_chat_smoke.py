@@ -126,6 +126,8 @@ def main() -> int:
                 f"[{idx:02d}/{total}] {outcome} ({latency_ms}ms) "
                 f"cites={len(citations)} reasons={reasons} | {question}"
             )
+            if expect_on_topic and fallback_reason != "no_kb_hits" and idx < total:
+                time.sleep(4.2)
 
     on_total = len(ON_TOPIC_QUESTIONS)
     off_total = len(OFF_TOPIC_QUESTIONS)
