@@ -33,12 +33,31 @@ _STOPWORDS = frozenset(
         "it",
         "this",
         "that",
+        "should",
+        "could",
+        "would",
+        "will",
+        "tell",
+        "explain",
+        "about",
+        "please",
     }
 )
 
 
+def _normalize_token(tok: str) -> str:
+    if len(tok) > 3 and tok.endswith("s") and not tok.endswith(("ss", "us")):
+        return tok[:-1]
+    return tok
+
+
 def _content_tokens(text: str) -> set[str]:
-    return {t for t in _WORD_RE.findall(text.lower()) if len(t) >= 2 and t not in _STOPWORDS}
+    normalized = text.lower().replace("pm2.5", "pm25").replace("pm 2.5", "pm25")
+    return {
+        _normalize_token(t)
+        for t in _WORD_RE.findall(normalized)
+        if len(t) >= 2 and t not in _STOPWORDS
+    }
 
 
 class HybridRetriever:
@@ -97,12 +116,16 @@ class HybridRetriever:
             if sim > 0:
                 rrf[cid] = rrf.get(cid, 0.0) + 1.0 / (60 + rank)
 
-        # 4. Relevance gate: require >= min_keyword_hits OR strong vector similarity
+        # 4. Relevance gate: require >= required_hits OR strong vector similarity
+        required_hits = min(self.min_keyword_hits, len(q_tokens))
         results: list[RetrievedPassage] = []
         for cid, rrf_score in sorted(rrf.items(), key=lambda x: x[1], reverse=True):
-            if kw_hits.get(cid, 0) < self.min_keyword_hits and vec_scores.get(cid, 0.0) < 0.45:
+            if kw_hits.get(cid, 0) < required_hits and vec_scores.get(cid, 0.0) < 0.45:
                 continue
-            if vec_scores.get(cid, 0.0) < self.min_vector_sim and kw_hits.get(cid, 0) < 2:
+            if (
+                vec_scores.get(cid, 0.0) < self.min_vector_sim
+                and kw_hits.get(cid, 0) < required_hits
+            ):
                 continue
             results.append(RetrievedPassage(chunk=by_id[cid], score=round(rrf_score, 5)))
             if len(results) >= top_k:

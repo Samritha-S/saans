@@ -8,6 +8,8 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.air_quality.geocoding import lookup_location
+from app.air_quality.ingestion import AirQualityService
+from app.air_quality.router import get_air_quality_service
 from app.assistant.llm_adapter import (
     FakeLLMAdapter,
     GeminiLLMAdapter,
@@ -100,6 +102,17 @@ async def chat_guardrails_summary() -> dict[str, Any]:
     return get_guardrail_logger().summary()
 
 
+def _clean_kb_snippet(text: str) -> str:
+    """Return 1-2 complete, readable sentences from a retrieved KB chunk."""
+    sentences = [s.strip() for s in text.replace("\n", " ").split(". ") if s.strip()]
+    clean = [s for s in sentences if len(s) >= 25 and s[0].isupper()]
+    if not clean:
+        clean = [s for s in sentences if len(s) >= 15]
+    if not clean:
+        return text.strip()[:220]
+    return ". ".join(clean[:2]).rstrip(".")
+
+
 @router.post("")
 async def chat_stream(
     payload: ChatRequest,
@@ -107,6 +120,7 @@ async def chat_stream(
     llm: Annotated[FakeLLMAdapter | GeminiLLMAdapter, Depends(get_chat_llm_adapter)],
     calc_store: Annotated[CalcResultStore, Depends(get_calc_store)],
     budget_tracker: Annotated[TokenBudgetTracker, Depends(get_token_budget_tracker)],
+    air_service: Annotated[AirQualityService, Depends(get_air_quality_service)],
 ) -> StreamingResponse:
     """Grounded chat pipeline (SSE): safety -> retrieval -> LLM -> validator -> citations/impact."""
     constants_version = load_constants().version
@@ -183,13 +197,26 @@ async def chat_stream(
             )
             return
 
-        # Compute deterministic exposure calc for impact card
+        # Compute deterministic exposure calc for impact card using city air quality
         geo = lookup_location(payload.city)
         city_name = geo.city if geo else payload.city
+        outdoor_pm25 = 120.0
+        if geo is not None:
+            try:
+                current_air = await air_service.get_current_air(geo.lat, geo.lon, geo.cell_id)
+                if current_air.reading.pm25 is not None:
+                    outdoor_pm25 = current_air.reading.pm25
+            except Exception:  # noqa: BLE001
+                pass
+        indoor_pm25 = round(outdoor_pm25 * 0.45, 1)
         calc_res = calc_time_weighted_exposure(
             [
-                MicroenvironmentSegment(name="outdoor", pm25=120.0, hours=0.5, activity="light"),
-                MicroenvironmentSegment(name="indoor", pm25=55.0, hours=23.5, activity="rest"),
+                MicroenvironmentSegment(
+                    name="outdoor", pm25=outdoor_pm25, hours=0.5, activity="light"
+                ),
+                MicroenvironmentSegment(
+                    name="indoor", pm25=indoor_pm25, hours=23.5, activity="rest"
+                ),
             ],
             scenario_label=f"Estimated daily exposure ({city_name})",
             uses_default_hours=True,
@@ -212,7 +239,7 @@ async def chat_stream(
 
         # If FakeLLMAdapter has no scripted response queued, return a grounded scripted draft
         if isinstance(llm, FakeLLMAdapter) and not llm._responses:
-            snippet = hits[0].chunk.text.split(".")[0].strip()
+            snippet = _clean_kb_snippet(hits[0].chunk.text)
             scripted = DraftAnswer(
                 answer_markdown=(
                     f"Based on {hits[0].chunk.source}: {snippet}. [^c1] "
