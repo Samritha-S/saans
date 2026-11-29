@@ -30,3 +30,9 @@ apps/api/tests/heldout/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Vercel
+.vercel/
+
+.vercel
+.env*
