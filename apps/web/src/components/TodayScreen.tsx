@@ -3,7 +3,6 @@ import type { ApiDailyPlan } from '../api/client';
 import type { CurrentAirData, DailyImpactSummary, ForecastData } from '../types/airwise';
 import { cleanCopy } from '../utils/copy';
 import { formatTimeIST, formatWindowRangeIST, verdictForCategory } from '../utils/ist';
-import { IconChevronDown } from './Icons';
 import { AirDayRibbon } from './ui/AirDayRibbon';
 import { ConfidenceText } from './ui/ConfidenceText';
 import { Expander } from './ui/Expander';
@@ -131,21 +130,25 @@ export function TodayScreen({
       {/* Title + single context line */}
       <div className="mx-auto max-w-[960px] px-5 pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="inline-flex items-center gap-1">
+          <label className="inline-flex items-center gap-2">
             <span className="sr-only">City</span>
             <select
               aria-label="City"
               value={city}
               onChange={(e) => onCityChange(e.target.value)}
-              className="min-h-12 cursor-pointer appearance-none border-0 bg-transparent pr-2 text-[22px] font-bold text-ink md:text-[26px]"
+              className="h-12 cursor-pointer border border-rule bg-paper px-3 text-[20px] font-bold text-ink md:text-[24px]"
               style={{ fontFamily: 'var(--font-display)' }}
             >
               <option value="Delhi">Delhi</option>
               <option value="Lucknow">Lucknow</option>
               <option value="Salem">Salem</option>
             </select>
-            <IconChevronDown size={18} />
           </label>
+          {loading && (
+            <span role="status" className="text-[14px] text-ink-2">
+              Updating for {city}…
+            </span>
+          )}
         </div>
         <p className="m-0 text-[15px] text-ink-2">{contextText}</p>
         {error && (
@@ -165,6 +168,10 @@ export function TodayScreen({
       />
 
       <div className="mx-auto max-w-[960px] px-5">
+        <p className="mt-3 mb-0 text-[15px] text-ink-2">
+          AQI (Air Quality Index) runs from 0 (clean air) to 500 (severe smog); above 100 can bother
+          sensitive lungs.
+        </p>
         {profileIsEmpty && (
           <div className="pt-2">
             <button
@@ -267,8 +274,8 @@ export function TodayScreen({
           </h2>
           <p className="mt-0 mb-2">
             Following today&apos;s plan could cut your exposure by about{' '}
-            <strong className="tabular-nums">{exposurePercent}%</strong>.{' '}
-            <ConfidenceText confidence={impact.confidence} /> based on a default routine.
+            <strong className="tabular-nums">{exposurePercent}%</strong> (
+            <ConfidenceText confidence={impact.confidence} />, based on a default routine).
           </p>
           <button
             type="button"

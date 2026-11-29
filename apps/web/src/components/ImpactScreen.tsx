@@ -12,9 +12,18 @@ interface ImpactScreenProps {
   forecast?: ForecastData | null;
   loading: boolean;
   city?: string;
+  actionsCompleted?: number;
+  actionsTotal?: number;
 }
 
-export function ImpactScreen({ impact, forecast, loading, city = 'Delhi' }: ImpactScreenProps) {
+export function ImpactScreen({
+  impact,
+  forecast,
+  loading,
+  city = 'Delhi',
+  actionsCompleted = 4,
+  actionsTotal = 7,
+}: ImpactScreenProps) {
   const [weekly, setWeekly] = useState<ApiWeeklySummary | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -22,7 +31,7 @@ export function ImpactScreen({ impact, forecast, loading, city = 'Delhi' }: Impa
     let cancelled = false;
     async function loadWeekly() {
       try {
-        const res = await fetchWeeklySummary(city);
+        const res = await fetchWeeklySummary(city, actionsCompleted, actionsTotal);
         if (!cancelled) setWeekly(res);
       } catch {
         if (!cancelled) {
@@ -55,7 +64,7 @@ export function ImpactScreen({ impact, forecast, loading, city = 'Delhi' }: Impa
     return () => {
       cancelled = true;
     };
-  }, [city]);
+  }, [city, actionsCompleted, actionsTotal]);
 
   if (loading && !impact) {
     return (

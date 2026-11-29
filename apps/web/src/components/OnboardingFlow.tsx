@@ -12,6 +12,7 @@ interface OnboardingFlowProps {
   onTextSizeChange?: (size: TextSize) => void;
   currentAqi?: number;
   bestWindowText?: string | null;
+  onSkip?: () => void;
   onComplete: (profile: OnboardingProfile) => void;
 }
 
@@ -23,6 +24,7 @@ export function OnboardingFlow({
   onTextSizeChange,
   currentAqi = 240,
   bestWindowText = null,
+  onSkip,
   onComplete,
 }: OnboardingFlowProps) {
   const [step, setStep] = useState<number>(1);
@@ -117,9 +119,20 @@ export function OnboardingFlow({
         <div className="h-full bg-teal" style={{ width: `${progressPct}%` }} />
       </div>
 
-      <p className="mt-0 mb-1 text-[13px] text-ink-2">
-        Step {step} of {TOTAL_STEPS}
-      </p>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <p className="m-0 text-[13px] text-ink-2">
+          Step {step} of {TOTAL_STEPS}
+        </p>
+        {onSkip && (
+          <button
+            type="button"
+            onClick={onSkip}
+            className="min-h-10 cursor-pointer border-0 bg-transparent px-2 text-[14px] font-medium text-ink-2 underline"
+          >
+            Skip setup for now
+          </button>
+        )}
+      </div>
 
       {step === 1 && (
         <div>

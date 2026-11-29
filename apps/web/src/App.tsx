@@ -40,6 +40,9 @@ const ChatScreen = lazy(() =>
 
 const CACHED_AIR_KEY = 'airwise_cached_air';
 const CACHED_PLAN_KEY = 'airwise_cached_plan';
+const LOCAL_PROFILE_KEY = 'airwise_local_profile';
+const SETUP_DONE_KEY = 'airwise_setup_done';
+const PREFS_KEY = 'airwise_prefs';
 
 type PrimaryTab = 'today' | 'plan' | 'ask' | 'impact' | 'more';
 type SubView = PrimaryTab | 'indoor' | 'onboarding' | 'settings';
@@ -47,7 +50,15 @@ type TextSize = 'normal' | 'large' | 'xlarge';
 
 function routeFromHash(): SubView {
   const hash = window.location.hash.replace('#', '').toLowerCase();
-  if (hash === 'plan' || hash === 'ask' || hash === 'impact' || hash === 'more') {
+  if (
+    hash === 'plan' ||
+    hash === 'ask' ||
+    hash === 'impact' ||
+    hash === 'more' ||
+    hash === 'indoor' ||
+    hash === 'onboarding' ||
+    hash === 'settings'
+  ) {
     return hash;
   }
   return 'today';
@@ -70,10 +81,52 @@ const DEFAULT_PROFILE: OnboardingProfile = {
 
 export function App() {
   const [route, setRoute] = useState<SubView>(() => routeFromHash());
-  const [profile, setProfile] = useState<OnboardingProfile>(DEFAULT_PROFILE);
-  const [textSize, setTextSize] = useState<TextSize>('normal');
-  const [highContrast, setHighContrast] = useState(false);
-  const [simpleMode, setSimpleMode] = useState(false);
+  const [profile, setProfile] = useState<OnboardingProfile>(() => {
+    try {
+      const raw = localStorage.getItem(LOCAL_PROFILE_KEY);
+      if (raw) return { ...DEFAULT_PROFILE, ...(JSON.parse(raw) as Partial<OnboardingProfile>) };
+    } catch {
+      // Ignore storage errors
+    }
+    return DEFAULT_PROFILE;
+  });
+  const [setupDone, setSetupDone] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SETUP_DONE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [textSize, setTextSize] = useState<TextSize>(() => {
+    try {
+      const raw = localStorage.getItem(PREFS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { textSize?: TextSize };
+        if (parsed.textSize) return parsed.textSize;
+      }
+    } catch {
+      // Ignore
+    }
+    return 'normal';
+  });
+  const [highContrast, setHighContrast] = useState(() => {
+    try {
+      const raw = localStorage.getItem(PREFS_KEY);
+      if (raw) return Boolean((JSON.parse(raw) as { highContrast?: boolean }).highContrast);
+    } catch {
+      // Ignore
+    }
+    return false;
+  });
+  const [simpleMode, setSimpleMode] = useState(() => {
+    try {
+      const raw = localStorage.getItem(PREFS_KEY);
+      if (raw) return Boolean((JSON.parse(raw) as { simpleMode?: boolean }).simpleMode);
+    } catch {
+      // Ignore
+    }
+    return false;
+  });
 
   const [air, setAir] = useState<CurrentAirData>(() => FIXTURE_AIR.Delhi);
   const [forecast, setForecast] = useState<ForecastData>(() => makeFixtureForecast('Delhi'));
@@ -89,10 +142,8 @@ export function App() {
 
   function navigateTo(next: SubView) {
     setRoute(next);
-    const hashTarget: PrimaryTab =
-      next === 'indoor' || next === 'onboarding' || next === 'settings' ? 'more' : next;
-    if (window.location.hash !== `#${hashTarget}`) {
-      window.location.hash = hashTarget;
+    if (window.location.hash !== `#${next}`) {
+      window.location.hash = next;
     }
   }
 
@@ -117,7 +168,20 @@ export function App() {
     document.documentElement.dataset.textSize = textSize;
     document.documentElement.dataset.contrast = highContrast ? 'high' : 'normal';
     document.documentElement.dataset.simple = simpleMode ? 'true' : 'false';
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ textSize, highContrast, simpleMode }));
+    } catch {
+      // Ignore
+    }
   }, [textSize, highContrast, simpleMode]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_PROFILE_KEY, JSON.stringify(profile));
+    } catch {
+      // Ignore
+    }
+  }, [profile]);
 
   useEffect(() => {
     let cancelled = false;
@@ -139,8 +203,11 @@ export function App() {
             city: profile.city,
             sensitivityLevel: profile.sensitivityLevel,
             hasChild: profile.members.some((m) => m.ageBand === '0-5' || m.ageBand === '6-12'),
+            hasElderly: profile.members.some((m) => m.ageBand === '60+'),
             hasPurifier: profile.hasPurifier,
             commuteMode: profile.commuteMode,
+            cookingFuel: profile.cookingFuel,
+            budgetBand: profile.budgetBand,
           }),
           impactPromise,
         ]);
@@ -201,6 +268,8 @@ export function App() {
     profile.sensitivityLevel,
     profile.hasPurifier,
     profile.commuteMode,
+    profile.cookingFuel,
+    profile.budgetBand,
     profile.members,
   ]);
 
@@ -306,7 +375,7 @@ export function App() {
               loading={loading}
               error={error}
               hasSensitiveMember={hasSensitive}
-              profileIsEmpty={profile.members.length <= 1 && !profile.consentHealth}
+              profileIsEmpty={!setupDone && profile.members.length <= 1 && !profile.consentHealth}
               simpleMode={simpleMode}
               onCityChange={(city) => setProfile((p) => ({ ...p, city }))}
               onOpenPlan={() => navigateTo('plan')}
@@ -341,6 +410,10 @@ export function App() {
                     forecast={forecast}
                     loading={loading}
                     city={profile.city}
+                    actionsCompleted={
+                      plan ? plan.actions.filter((a) => a.status === 'done').length : undefined
+                    }
+                    actionsTotal={plan ? plan.actions.length : undefined}
                   />
                 </Suspense>
               )}
@@ -374,8 +447,23 @@ export function App() {
                     onTextSizeChange={setTextSize}
                     currentAqi={air.aqi}
                     bestWindowText={bestWindowText}
+                    onSkip={() => {
+                      setSetupDone(true);
+                      try {
+                        localStorage.setItem(SETUP_DONE_KEY, 'true');
+                      } catch {
+                        // Ignore
+                      }
+                      navigateTo('today');
+                    }}
                     onComplete={(next) => {
                       setProfile(next);
+                      setSetupDone(true);
+                      try {
+                        localStorage.setItem(SETUP_DONE_KEY, 'true');
+                      } catch {
+                        // Ignore
+                      }
                       navigateTo('today');
                     }}
                   />
@@ -383,7 +471,25 @@ export function App() {
               )}
               {route === 'settings' && (
                 <Suspense fallback={<p>Loading settings…</p>}>
-                  <SettingsScreen profile={profile} onProfileChange={setProfile} />
+                  <SettingsScreen
+                    profile={profile}
+                    onProfileChange={setProfile}
+                    onBack={() => navigateTo('more')}
+                    onResetAllData={() => {
+                      setProfile(DEFAULT_PROFILE);
+                      setSetupDone(false);
+                      setTextSize('normal');
+                      setHighContrast(false);
+                      setSimpleMode(false);
+                      try {
+                        localStorage.removeItem(LOCAL_PROFILE_KEY);
+                        localStorage.removeItem(SETUP_DONE_KEY);
+                        localStorage.removeItem(PREFS_KEY);
+                      } catch {
+                        // Ignore
+                      }
+                    }}
+                  />
                 </Suspense>
               )}
             </div>

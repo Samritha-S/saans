@@ -10,6 +10,8 @@ import type { OnboardingProfile } from '../types/airwise';
 interface SettingsScreenProps {
   profile: OnboardingProfile;
   onProfileChange: (next: OnboardingProfile) => void;
+  onBack?: () => void;
+  onResetAllData?: () => void;
 }
 
 function describeThreshold(aqi: number): string {
@@ -25,7 +27,12 @@ function describeThreshold(aqi: number): string {
   return 'Severe (AQI 301+) — alerts only on extreme smog';
 }
 
-export function SettingsScreen({ profile, onProfileChange }: SettingsScreenProps) {
+export function SettingsScreen({
+  profile,
+  onProfileChange,
+  onBack,
+  onResetAllData,
+}: SettingsScreenProps) {
   const [city, setCity] = useState(profile.city);
   const [householdSize, setHouseholdSize] = useState(profile.householdSize);
   const [thresholdAqi, setThresholdAqi] = useState(
@@ -119,11 +126,31 @@ export function SettingsScreen({ profile, onProfileChange }: SettingsScreenProps
     }
     setConfirmDelete(false);
     setExportedJson(null);
+    setCity('Delhi');
+    setHouseholdSize(2);
+    setConsents({
+      location: false,
+      health_sensitivity: false,
+      alerts: false,
+      analytics: false,
+    });
+    onResetAllData?.();
     setStatusMsg('All user data permanently deleted.');
   }
 
   return (
     <div className="grid gap-6 py-2">
+      {onBack && (
+        <div>
+          <button
+            type="button"
+            onClick={onBack}
+            className="min-h-12 cursor-pointer border-0 bg-transparent p-0 text-[15px] font-medium text-teal underline"
+          >
+            ← Back to More
+          </button>
+        </div>
+      )}
       <section aria-labelledby="settings-profile-heading">
         <h1
           id="settings-profile-heading"

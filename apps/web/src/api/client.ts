@@ -175,15 +175,21 @@ export async function fetchTodayPlan(params: {
   city: string;
   sensitivityLevel: string;
   hasChild: boolean;
+  hasElderly?: boolean;
   hasPurifier: boolean;
   commuteMode: string;
+  cookingFuel?: string;
+  budgetBand?: string;
 }): Promise<ApiDailyPlan> {
   const qs = new URLSearchParams({
     city: params.city,
     sensitivity_level: params.sensitivityLevel,
     has_child: String(params.hasChild),
+    has_elderly: String(Boolean(params.hasElderly)),
     has_purifier: String(params.hasPurifier),
     commute_mode: params.commuteMode,
+    cooking_fuel: params.cookingFuel ?? 'lpg',
+    budget_band: params.budgetBand ?? 'low',
   });
   const res = await fetch(`${API_BASE}/v1/plan/today?${qs.toString()}`);
   if (!res.ok) throw new Error(`Plan failed (${res.status})`);
