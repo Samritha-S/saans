@@ -84,3 +84,23 @@ def test_rule_engine_prioritizes_sensitive_and_checks_city_feasibility() -> None
     assert "bus" in commute_action.title.lower()
     assert "metro" not in commute_action.title.lower()
     assert commute_action.why_calc_id is not None
+
+
+def test_planner_tailors_to_elderly_cooking_fuel_budget_and_community() -> None:
+    ctx = DailyPlanContext(
+        aqi=180,
+        outdoor_pm25=85.0,
+        sensitivity_level="elevated",
+        has_elderly=True,
+        cooking_fuel="biomass",
+        has_purifier=False,
+        budget_band="low",
+        city="Delhi",
+    )
+    _, actions = generate_candidate_actions(ctx)
+    by_id = {a.rule_id: a for a in actions}
+    assert "elderly_pace_indoors" in by_id
+    assert "diy_gap_seal_low_budget" in by_id
+    assert "clean_cooking_switch_or_vent" in by_id
+    assert "solid fuel" in by_id["clean_cooking_switch_or_vent"].title.lower()
+    assert "community_clean_window_and_no_burn" in by_id

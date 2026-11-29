@@ -5,7 +5,7 @@ rules:
     priority: 10
     category: "ventilation"
     time_slot: "{best_window}"
-    title: "Ventilate briefly during the cleanest 2-hour window"
+    title: "Ventilate briefly during today's cleanest window"
     min_aqi: 0
     requires_sensitive: false
 
@@ -71,4 +71,37 @@ rules:
     time_slot: "All day"
     title: "Avoid incense, candles, and mosquito coils indoors"
     min_aqi: 101
+    requires_sensitive: false
+
+  - id: "elderly_pace_indoors"
+    priority: 7
+    category: "exercise"
+    time_slot: "All day"
+    title: "Keep outdoor errands brief for older adults; rest indoors at peak smog"
+    min_aqi: 101
+    requires_elderly: true
+
+  - id: "clean_cooking_switch_or_vent"
+    priority: 16
+    category: "sustainable"
+    time_slot: "Cooking"
+    title: "Use kitchen exhaust or cross-ventilate while cooking; prefer electric/induction when possible"
+    min_aqi: 0
+    requires_sensitive: false
+
+  - id: "diy_gap_seal_low_budget"
+    priority: 22
+    category: "indoor"
+    time_slot: "Peak smog"
+    title: "Seal door and window gaps with a damp cloth when outdoor smog peaks"
+    min_aqi: 151
+    requires_no_purifier: true
+    requires_budget_bands: ["low"]
+
+  - id: "community_clean_window_and_no_burn"
+    priority: 28
+    category: "community"
+    time_slot: "Daytime"
+    title: "Avoid burning leaves or waste and share today's cleanest window with neighbours or school groups"
+    min_aqi: 51
     requires_sensitive: false

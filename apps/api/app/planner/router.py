@@ -1,7 +1,9 @@
+import asyncio
 from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Annotated
 
+import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
@@ -22,6 +24,7 @@ from app.planner.repository import (
 from app.planner.rule_engine import DailyPlanContext, generate_candidate_actions
 
 router = APIRouter(prefix="/v1/plan", tags=["plan"])
+logger = structlog.get_logger(__name__)
 
 
 class PlanActionOut(BaseModel):
@@ -80,6 +83,7 @@ async def _optional_rewrite_titles(titles: list[str]) -> list[str]:
 
 
 def _hydrate_action(action: StoredPlanAction, store: CalcResultStore) -> PlanActionOut:
+    """Attach stored Impact Calculator metadata to a persisted plan action."""
     calc = store.get(action.why_calc_id) if action.why_calc_id else None
     return PlanActionOut(
         id=action.id,
@@ -105,12 +109,18 @@ async def get_today_plan(
     city: str = Query(default="Delhi"),
     sensitivity_level: str = Query(default="general"),
     has_child: bool = Query(default=False),
+    has_elderly: bool = Query(default=False),
     has_purifier: bool = Query(default=False),
     commute_mode: str = Query(default="two_wheeler"),
+    cooking_fuel: str = Query(default="lpg"),
+    budget_band: str = Query(default="low"),
 ) -> DailyPlanOut:
     """Return today's personalized daily plan from the deterministic rule engine."""
     today = datetime.now(UTC).date()
-    user_key = f"anon:{sensitivity_level}:{has_child}:{has_purifier}:{commute_mode}"
+    user_key = (
+        f"anon:{sensitivity_level}:{has_child}:{has_elderly}:"
+        f"{has_purifier}:{commute_mode}:{cooking_fuel}:{budget_band}"
+    )
 
     geo = lookup_location(city)
     if geo is None:
@@ -121,19 +131,21 @@ async def get_today_plan(
     best_win_str = "13:00-15:00"
     worst_win_str = "06:00-08:00"
     try:
-        current = await air_service.get_current_air(geo.lat, geo.lon, geo.cell_id)
+        current, hours = await asyncio.gather(
+            air_service.get_current_air(geo.lat, geo.lon, geo.cell_id),
+            air_service.get_forecast(geo.lat, geo.lon, geo.cell_id, hours=48),
+        )
         if current.reading.aqi is not None:
             aqi = current.reading.aqi
         if current.reading.pm25 is not None:
             outdoor_pm25 = current.reading.pm25
-        hours = await air_service.get_forecast(geo.lat, geo.lon, geo.cell_id, hours=48)
         best, worst = compute_best_worst_windows(hours)
         if best:
             best_win_str = f"{best.start.strftime('%H:%M')}-{best.end.strftime('%H:%M')}"
         if worst:
             worst_win_str = f"{worst.start.strftime('%H:%M')}-{worst.end.strftime('%H:%M')}"
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("planner_air_quality_fallback", city=geo.city, error=str(exc))
 
     existing = repo.get_plan(user_key, today, geo.city)
     if existing is not None:
@@ -153,8 +165,11 @@ async def get_today_plan(
         worst_window=worst_win_str,
         sensitivity_level=sensitivity_level,
         has_child=has_child,
+        has_elderly=has_elderly,
         commute_modes=(commute_mode,) if commute_mode else (),
+        cooking_fuel=cooking_fuel,
         has_purifier=has_purifier,
+        budget_band=budget_band,
         city=geo.city,
     )
     rules_version, candidates = generate_candidate_actions(ctx, store=store)

@@ -39,7 +39,9 @@ class DailyPlanContext:
     worst_window: str = "06:00-08:00"
     sensitivity_level: str = "general"
     has_child: bool = False
+    has_elderly: bool = False
     commute_modes: tuple[str, ...] = ()
+    cooking_fuel: str = "lpg"
     has_purifier: bool = False
     purifier_cadr: float = 0.0
     room_volume_m3: float = 40.0
@@ -90,7 +92,15 @@ def generate_candidate_actions(
             continue
         if rule.get("requires_child") and not ctx.has_child:
             continue
+        if rule.get("requires_elderly") and not ctx.has_elderly:
+            continue
         if rule.get("requires_purifier") and not ctx.has_purifier:
+            continue
+        if rule.get("requires_no_purifier") and ctx.has_purifier:
+            continue
+
+        req_budgets = rule.get("requires_budget_bands")
+        if req_budgets and ctx.budget_band not in req_budgets:
             continue
 
         req_modes = rule.get("requires_commute_modes")
@@ -100,6 +110,14 @@ def generate_candidate_actions(
         # Feasibility check: don't suggest metro in cities without a metro (e.g. Salem) (R9.2)
         title = str(rule["title"])
         why_id = plan_exp.calc_id
+        if rule["id"] == "clean_cooking_switch_or_vent":
+            if ctx.cooking_fuel in ("biomass", "kerosene", "coal"):
+                title = (
+                    "Cook with cross-ventilation and consider switching from solid fuel "
+                    "to LPG or electric induction"
+                )
+            elif ctx.cooking_fuel == "electric":
+                continue
         if rule["id"] == "commute_shift_metro_or_bus":
             target_mode = "metro" if ctx.city.lower() in ("delhi", "lucknow") else "bus"
             if target_mode == "bus":
