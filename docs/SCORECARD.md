@@ -1,16 +1,16 @@
 # Saans Engineering Scorecard
 
-Measured after final edits (`4b18479` + `docs/SCORECARD.md`). Both API (`127.0.0.1:8000`) and Web production preview (`localhost:4173`) were running during browser and Lighthouse measurements.
+Measured after final edits (`d925393` + `docs/SCORECARD.md`). Both API (`127.0.0.1:8000`) and Web production preview (`localhost:4173`) were running during browser and Lighthouse measurements.
 
 ## Scores Summary
 
 | Criterion | Impact | Score | Summary |
 |---|---|---|---|
-| **Code Quality** | High | **95 / 100** | `chat_stream` split into 5 typed, unit-tested helpers; `black --check .` (87 files), `ruff` (incl. `C901`), `mypy --strict` (67 files), `eslint`, `prettier`, `tsc -b` all pass; `ToolExecutor` wired; `SqlAlchemyProfileRepository` documented as roadmap. |
+| **Code Quality** | High | **95 / 100** | `chat_stream` split into 5 typed, unit-tested helpers; `black --check .` (87 files), `ruff` (incl. `C901`), `mypy --strict` (67 files), `eslint`, `prettier`, `tsc -b` all pass; internal packages/types/URI renamed to `saans`; `SqlAlchemyProfileRepository` documented as roadmap. |
 | **Problem Statement Alignment** | High | **92 / 100** | Rebranded to **Saans** (`"Plan your family's day around the air."`), deterministic calculator, safety layer, **62/62** KB eval (`44/44` covered, `18/18` off-topic empty), exposure-based wording, privacy-first Neighbourhood Group (5-member k-anonymity threshold, 8-char invite codes, No-burn week); draft KB & `measured_literature` remain gated. |
-| **Security** | Medium | **96 / 100** | Per-user JWT ownership on `/v1/plan/*`, `/v1/alerts/*`, `/v1/community/*`, `/v1/profile/*`; **0 known vulnerabilities** in `pip-audit` and `npm audit`; **0** `.env` files in `git log --all`; `.env.example` uses blank/dev placeholders; security headers, input bounds, and non-leaking RFC 7807 `500` handler. |
-| **Efficiency** | Medium | **92 / 100** | `79.64 kB` gzipped entry JS + `4.34 kB` React chunk (`< 200 KB`), lazy `LineChart` & routes, `content-visibility: auto`, shared `httpx.AsyncClient` in lifespan; 3× Lighthouse median **Performance 90** (`TBT 396 ms`, `FCP 0.8 s`, `LCP 0.8 s`). |
-| **Testing** | Low | **95 / 100** | **395/395** API tests, plain `npm test` **23/23** Web tests (`71.40s` with `fileParallelism: false` on Windows), **12/12** headless Chrome UX checks, clean-clone quickstart verified (`CLEAN_CLONE_OK`). |
+| **Security** | Medium | **97 / 100** | Per-user JWT ownership on `/v1/plan/*`, `/v1/alerts/*`, `/v1/community/*`, `/v1/profile/*`; **0 known vulnerabilities** in `pip-audit` and `npm audit`; **0** `.env` files in `git log --all`; zero hardcoded DB passwords in tracked files (`alembic/env.py` reads from env, `.env.example` uses blank/dev placeholders); injection screen tested for both `Saans` and legacy `AirWise`. |
+| **Efficiency** | Medium | **92 / 100** | `79.77 kB` gzipped entry JS + `4.34 kB` React chunk (`< 200 KB`), lazy `LineChart` & routes, `content-visibility: auto`, shared `httpx.AsyncClient` in lifespan; 3× Lighthouse median **Performance 90** (`TBT 396 ms`, `FCP 0.8 s`, `LCP 0.8 s`). |
+| **Testing** | Low | **95 / 100** | **396/396** API tests, plain `npm test` **13 files / 24/24** Web tests (`78.44s` with `fileParallelism: false` on Windows), **12/12** headless Chrome UX checks, clean-clone quickstart verified (`CLEAN_CLONE_OK`). |
 | **Accessibility** | Low | **99 / 100** | 3× Lighthouse median **Accessibility 100** (`54×44px` ribbon touch targets at 375px), `axe-core` clean across all screens in normal/`xlarge`/high-contrast, 0 horizontal overflow at 375px. |
 
 ---
