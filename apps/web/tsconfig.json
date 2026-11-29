@@ -20,5 +20,5 @@
     }
   },
   "include": ["src"],
-  "exclude": ["src/noPurple.test.ts"]
+  "exclude": ["src/noPurple.test.ts", "src/contrast.test.ts", "src/tailwindRules.test.ts"]
 }

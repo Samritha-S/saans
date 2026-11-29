@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { fetchPurifierSuitability, type ApiCalcResult } from '../api/client';
 import type { BudgetBand } from '../types/airwise';
+import { Expander } from './ui/Expander';
 
 const MANUAL_INDOOR_KEY = 'airwise_manual_indoor_pm25';
 
@@ -12,6 +13,14 @@ interface ManualReading {
 interface IndoorScreenProps {
   hasPurifier: boolean;
   budgetBand: BudgetBand;
+  outdoorPm25?: number | null;
+}
+
+interface IndoorTip {
+  id: string;
+  title: string;
+  costLabel: string;
+  why: string;
 }
 
 function loadManualReading(): ManualReading | null {
@@ -23,7 +32,7 @@ function loadManualReading(): ManualReading | null {
   }
 }
 
-export function IndoorScreen({ hasPurifier, budgetBand }: IndoorScreenProps) {
+export function IndoorScreen({ hasPurifier, budgetBand, outdoorPm25 = null }: IndoorScreenProps) {
   const [cadr, setCadr] = useState('250');
   const [roomVolume, setRoomVolume] = useState('45');
   const [purifierResult, setPurifierResult] = useState<ApiCalcResult | null>(null);
@@ -32,27 +41,41 @@ export function IndoorScreen({ hasPurifier, budgetBand }: IndoorScreenProps) {
   const [manualPm25, setManualPm25] = useState('');
   const [savedReading, setSavedReading] = useState<ManualReading | null>(() => loadManualReading());
 
-  const equipmentTips: string[] = hasPurifier
-    ? [
-        'Run your HEPA purifier in the bedroom with doors and windows closed during peak smog hours.',
-        'Check pre-filters monthly and keep at least 30 cm clearance around the air intake.',
-      ]
-    : [
-        'Keep windows and exterior doors closed during morning and late-evening peak pollution.',
-        'Seal noticeable door gaps with damp towels or weather-stripping and wet-mop floors instead of dry sweeping.',
-      ];
+  const homeSummary = `${
+    hasPurifier ? 'HEPA purifier at home' : 'No air purifier at home'
+  } · ${budgetBand === 'free' ? 'no-cost options' : `${budgetBand} budget`}`;
 
-  const budgetTips: Record<BudgetBand, string[]> = {
-    free: [
-      'Zero-cost focus: time brief afternoon ventilation for the cleanest 2-hour window, seal door gaps with damp towels, and avoid incense or mosquito coils.',
-    ],
-    low: [
-      'Low-cost focus: time brief afternoon ventilation for the cleanest 2-hour window and avoid incense or mosquito coils.',
-    ],
-    medium: [
-      'Medium-budget focus: consider a single-room HEPA purifier sized to your bedroom Smoke CADR and spare N95/FFP2 masks.',
-    ],
-  };
+  const tips: IndoorTip[] = [
+    {
+      id: 'vent-window',
+      title: 'Open windows only during the cleanest 2-hour afternoon window',
+      costLabel: 'Free · low effort',
+      why: 'Afternoon mixing usually brings the lowest outdoor PM2.5 of the day, so brief cross-ventilation clears indoor staleness without pulling in peak morning or evening smog.',
+    },
+    {
+      id: 'wet-mop',
+      title: 'Wet-mop floors instead of dry sweeping, and avoid incense or mosquito coils',
+      costLabel: 'Free · low effort',
+      why: 'Dry sweeping lifts settled dust back into breathing height, and burning incense or coils adds fine particles directly indoors.',
+    },
+    {
+      id: 'seal-gaps',
+      title: 'Seal visible door and window gaps with damp towels during peak smog hours',
+      costLabel: 'Free · medium effort',
+      why: 'Outdoor fine particles drift indoors through small gaps around doors and window frames when outdoor AQI is high.',
+    },
+    ...(hasPurifier || budgetBand === 'medium'
+      ? [
+          {
+            id: 'hepa-run',
+            title:
+              'Run a sized HEPA purifier in the bedroom with doors closed and 30 cm intake clearance',
+            costLabel: hasPurifier ? 'Already owned · low effort' : 'Medium budget',
+            why: 'Keeping doors closed lets the purifier clean one room effectively instead of trying to filter the whole home at once.',
+          },
+        ]
+      : []),
+  ];
 
   async function handleCheckPurifier(e: FormEvent) {
     e.preventDefault();
@@ -71,11 +94,13 @@ export function IndoorScreen({ hasPurifier, budgetBand }: IndoorScreenProps) {
       setPurifierResult({
         value: Math.round(ach * 100) / 100,
         unit: 'ACH',
-        label: meets ? 'meets AHAM room-size rating basis' : 'below AHAM room-size rating basis',
+        label: meets
+          ? 'Meets the standard room-size rating for this room'
+          : 'Below the standard room-size rating for this room',
         confidence: 'low',
         inputs: { cadr: cadrNum, room_volume_m3: volNum },
         assumptions: [
-          'AHAM room-size rating basis is 4.8 ACH (manufacturer rating, not a health threshold).',
+          'AHAM room-size rating basis is 4.8 ACH (manufacturer rating, not a health claim).',
         ],
         constants_version: 'local',
         calc_id: 'offline_purifier',
@@ -103,103 +128,105 @@ export function IndoorScreen({ hasPurifier, budgetBand }: IndoorScreenProps) {
     }
   }
 
+  const meetsRating =
+    purifierResult?.metadata?.meets_aham_basis === true ||
+    (purifierResult?.value != null && purifierResult.value >= 4.8);
+
   return (
-    <div style={{ display: 'grid', gap: '1rem' }}>
-      <section aria-labelledby="indoor-tips-heading" className="card">
-        <h2 id="indoor-tips-heading" style={{ marginTop: 0 }}>
-          Indoor Air Tips ({hasPurifier ? 'With Purifier' : 'No Purifier'} · {budgetBand} budget)
-        </h2>
-        <ul style={{ margin: 0, paddingLeft: '1.25rem', display: 'grid', gap: '0.4rem' }}>
-          {[...equipmentTips, ...budgetTips[budgetBand]].map((tip) => (
-            <li key={tip}>{tip}</li>
-          ))}
-        </ul>
+    <div className="grid gap-6 py-2">
+      <section aria-labelledby="your-home-heading">
+        <h1
+          id="your-home-heading"
+          className="mt-0 mb-1 text-[22px] font-bold md:text-[26px]"
+          style={{ fontFamily: 'var(--font-display)' }}
+        >
+          Your home
+        </h1>
+        <p className="m-0 text-[15px] text-ink-2">{homeSummary}</p>
       </section>
 
-      <section aria-labelledby="purifier-checker-heading" className="card">
-        <h2 id="purifier-checker-heading" style={{ marginTop: 0 }}>
-          Purifier Size Checker
+      <section aria-labelledby="purifier-checker-heading" className="border-t border-rule pt-5">
+        <h2
+          id="purifier-checker-heading"
+          className="mt-0 mb-1 text-[20px] font-bold"
+          style={{ fontFamily: 'var(--font-display)' }}
+        >
+          Purifier size check
         </h2>
-        <p style={{ color: 'var(--text-muted)', marginTop: 0 }}>
-          Compares purifier Smoke CADR and room volume against the AHAM room-size rating basis
-          (manufacturer rating, not a health claim).
+        <p className="mt-0 mb-3 text-[15px] text-ink-2">
+          Compares room size and Smoke CADR against the standard AHAM room-size rating (not a health
+          claim).
         </p>
         <form
           onSubmit={(e) => void handleCheckPurifier(e)}
-          style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'flex-end' }}
+          className="flex flex-wrap items-end gap-4"
         >
-          <label style={{ display: 'grid', gap: '0.25rem' }}>
-            <span>Smoke CADR (m³/h)</span>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              value={cadr}
-              onChange={(e) => setCadr(e.target.value)}
-              style={{
-                padding: '0.45rem 0.6rem',
-                borderRadius: '0.4rem',
-                border: '1px solid var(--border-subtle)',
-              }}
-            />
-          </label>
-          <label style={{ display: 'grid', gap: '0.25rem' }}>
-            <span>Room volume (m³)</span>
+          <label className="grid gap-1">
+            <span className="text-[15px] font-medium">Room size (m³)</span>
             <input
               type="number"
               min="1"
               step="1"
               value={roomVolume}
               onChange={(e) => setRoomVolume(e.target.value)}
-              style={{
-                padding: '0.45rem 0.6rem',
-                borderRadius: '0.4rem',
-                border: '1px solid var(--border-subtle)',
-              }}
+              className="min-h-12 w-36 border border-rule bg-paper px-3 text-ink"
             />
           </label>
-          <button type="submit" className="btn btn-primary" disabled={checking}>
+          <label className="grid gap-1">
+            <span className="text-[15px] font-medium">Smoke CADR (m³/h)</span>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={cadr}
+              onChange={(e) => setCadr(e.target.value)}
+              className="min-h-12 w-36 border border-rule bg-paper px-3 text-ink"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={checking}
+            className="min-h-12 cursor-pointer border-0 bg-teal px-5 text-[15px] font-bold text-teal-text"
+          >
             {checking ? 'Checking…' : 'Check purifier size'}
           </button>
         </form>
 
         {purifierResult && (
-          <div
-            role="status"
-            style={{
-              marginTop: '0.75rem',
-              padding: '0.75rem',
-              borderRadius: '0.5rem',
-              border: '1px solid var(--border-subtle)',
-              backgroundColor: 'var(--bg-subtle)',
-            }}
-          >
-            <strong>
-              {purifierResult.value?.toFixed(2)} {purifierResult.unit}
-            </strong>{' '}
-            — {purifierResult.label}
+          <div role="status" className="mt-4 border-t border-rule pt-3">
+            <p className="m-0 font-bold text-ink">
+              {meetsRating
+                ? 'Meets the standard room-size rating for this room'
+                : 'Below the standard room-size rating for this room'}
+            </p>
             {purifierResult.assumptions.length > 0 && (
-              <p style={{ margin: '0.35rem 0 0', fontSize: '0.85em', color: 'var(--text-muted)' }}>
-                {purifierResult.assumptions.join(' ')}
-              </p>
+              <div className="mt-2">
+                <Expander label="Basis and assumptions">
+                  <p className="m-0 text-[15px] text-ink-2">
+                    {purifierResult.value?.toFixed(2)} {purifierResult.unit} ·{' '}
+                    {purifierResult.assumptions.join(' ')}
+                  </p>
+                </Expander>
+              </div>
             )}
           </div>
         )}
       </section>
 
-      <section aria-labelledby="manual-indoor-heading" className="card">
-        <h2 id="manual-indoor-heading" style={{ marginTop: 0 }}>
-          Manual Indoor PM2.5 Reading
-        </h2>
-        <p style={{ color: 'var(--text-muted)', marginTop: 0 }}>
-          Enter a reading from your home monitor (stored only in this browser).
-        </p>
-        <form
-          onSubmit={handleSaveReading}
-          style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'flex-end' }}
+      <section aria-labelledby="manual-indoor-heading" className="border-t border-rule pt-5">
+        <h2
+          id="manual-indoor-heading"
+          className="mt-0 mb-1 text-[20px] font-bold"
+          style={{ fontFamily: 'var(--font-display)' }}
         >
-          <label style={{ display: 'grid', gap: '0.25rem' }}>
-            <span>Indoor PM2.5 (µg/m³)</span>
+          Manual indoor reading
+        </h2>
+        <p className="mt-0 mb-3 text-[15px] text-ink-2">
+          Stays only on this device. Compare your indoor monitor with outdoor air.
+        </p>
+        <form onSubmit={handleSaveReading} className="flex flex-wrap items-end gap-4">
+          <label className="grid gap-1">
+            <span className="text-[15px] font-medium">Indoor PM2.5 (µg/m³)</span>
             <input
               type="number"
               min="0"
@@ -207,23 +234,48 @@ export function IndoorScreen({ hasPurifier, budgetBand }: IndoorScreenProps) {
               value={manualPm25}
               onChange={(e) => setManualPm25(e.target.value)}
               placeholder="e.g. 42"
-              style={{
-                padding: '0.45rem 0.6rem',
-                borderRadius: '0.4rem',
-                border: '1px solid var(--border-subtle)',
-              }}
+              className="min-h-12 w-36 border border-rule bg-paper px-3 text-ink"
             />
           </label>
-          <button type="submit" className="btn btn-primary" disabled={!manualPm25.trim()}>
+          <button
+            type="submit"
+            disabled={!manualPm25.trim()}
+            className="min-h-12 cursor-pointer border-0 bg-teal px-5 text-[15px] font-bold text-teal-text disabled:opacity-50"
+          >
             Save reading
           </button>
         </form>
         {savedReading && (
-          <p role="status" style={{ marginTop: '0.75rem', marginBottom: 0 }}>
-            Latest saved indoor PM2.5: <strong>{savedReading.pm25} µg/m³</strong> (recorded{' '}
-            {savedReading.recordedAt})
+          <p role="status" className="mt-3 mb-0 text-[16px] font-medium text-ink">
+            <span className="tabular-nums">Indoor {savedReading.pm25} µg/m³</span>
+            {outdoorPm25 != null && (
+              <span className="tabular-nums"> · Outdoor {outdoorPm25} µg/m³</span>
+            )}
           </p>
         )}
+      </section>
+
+      <section aria-labelledby="indoor-tips-heading" className="border-t border-rule pt-5">
+        <h2
+          id="indoor-tips-heading"
+          className="mt-0 mb-3 text-[20px] font-bold"
+          style={{ fontFamily: 'var(--font-display)' }}
+        >
+          Indoor tips
+        </h2>
+        <ul className="m-0 list-none divide-y divide-rule border-t border-b border-rule p-0">
+          {tips.map((tip) => (
+            <li key={tip.id} className="py-3">
+              <div className="font-bold text-ink">{tip.title}</div>
+              <div className="mt-0.5 text-[13px] text-ink-2">{tip.costLabel}</div>
+              <div className="mt-1">
+                <Expander label="Why">
+                  <p className="m-0 text-[15px] text-ink-2">{tip.why}</p>
+                </Expander>
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   );

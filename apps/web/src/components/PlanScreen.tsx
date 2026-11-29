@@ -1,19 +1,64 @@
-import { useState } from 'react';
 import type { ApiDailyPlan, ApiPlanAction } from '../api/client';
+import type { ForecastData } from '../types/airwise';
+import { cleanCopy } from '../utils/copy';
+import { formatTimeIST, formatWindowRangeIST } from '../utils/ist';
+import { AirDayRibbon } from './ui/AirDayRibbon';
+import { ConfidenceText } from './ui/ConfidenceText';
+import { Expander } from './ui/Expander';
 
 interface PlanScreenProps {
   plan: ApiDailyPlan | null;
+  forecast?: ForecastData | null;
   loading: boolean;
   offlineFallback: boolean;
+  bestWindowText?: string | null;
+  simpleMode?: boolean;
   onActionStatus: (actionId: string, status: 'done' | 'skipped' | 'pending') => void;
 }
 
-export function PlanScreen({ plan, loading, offlineFallback, onActionStatus }: PlanScreenProps) {
-  const [openAssumptionsId, setOpenAssumptionsId] = useState<string | null>(null);
+function formatSlotIST(slot: string): string {
+  const m = /^(\d{1,2}):(\d{2})/.exec(slot.trim());
+  if (!m) return slot;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(min).padStart(2, '0')} ${suffix}`;
+}
 
+function reasonForAction(action: ApiPlanAction): string {
+  const lower = action.title.toLowerCase();
+  if (action.category === 'ventilation' && (lower.includes('close') || lower.includes('shut'))) {
+    return 'Keeping windows closed blocks outdoor smog from drifting indoors.';
+  }
+  switch (action.category) {
+    case 'ventilation':
+      return 'Opening windows now lets in the cleanest air of the day.';
+    case 'commute':
+      return 'Shifting or masking outdoor trips cuts peak particle inhalation.';
+    case 'mask':
+      return 'A snug N95 or FFP2 mask filters fine particles outdoors.';
+    case 'purifier':
+      return 'Running a sized HEPA purifier lowers indoor particle levels.';
+    case 'exercise':
+      return 'Moving heavy exercise indoors avoids deep breathing in peak smog.';
+    default:
+      return 'Taking this step reduces your household exposure today.';
+  }
+}
+
+export function PlanScreen({
+  plan,
+  forecast,
+  loading,
+  offlineFallback,
+  bestWindowText,
+  simpleMode = false,
+  onActionStatus,
+}: PlanScreenProps) {
   if (loading && !plan) {
     return (
-      <section className="card" aria-busy="true">
+      <section aria-busy="true" className="py-4">
         <p>Loading today&apos;s plan…</p>
       </section>
     );
@@ -21,136 +66,180 @@ export function PlanScreen({ plan, loading, offlineFallback, onActionStatus }: P
 
   if (!plan) {
     return (
-      <section className="card">
-        <h2>Today&apos;s Plan</h2>
-        <p>Plan unavailable right now. Please check back shortly.</p>
+      <section className="py-4">
+        <h1
+          className="mt-0 mb-2 text-[22px] font-bold md:text-[26px]"
+          style={{ fontFamily: 'var(--font-display)' }}
+        >
+          Today&apos;s Plan
+        </h1>
+        <p className="text-ink-2">Nothing scheduled. The air is good for normal routines.</p>
       </section>
     );
   }
 
+  const resolvedBestWindow =
+    bestWindowText ??
+    (forecast?.best_window
+      ? formatWindowRangeIST(forecast.best_window.start, forecast.best_window.end)
+      : null);
+
+  const ribbonHours =
+    forecast?.hours.slice(0, 24).map((h) => ({
+      ts: h.forecast_for,
+      pm25: h.pm25_forecast,
+    })) ?? [];
+
+  const pins: Record<number, string> = {};
+  if (ribbonHours.length > 0) {
+    plan.actions.slice(0, 8).forEach((action, idx) => {
+      const hourIdx = Math.min(ribbonHours.length - 1, idx * 3);
+      pins[hourIdx] = cleanCopy(action.title);
+    });
+  }
+
+  const seenNumbers = new Set<string>();
+
   return (
-    <section className="card" aria-labelledby="plan-heading">
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '0.5rem',
-        }}
+    <section aria-labelledby="plan-heading" className="py-2">
+      <h1
+        id="plan-heading"
+        className="mt-0 mb-1 text-[22px] font-bold md:text-[26px]"
+        style={{ fontFamily: 'var(--font-display)' }}
       >
-        <h2 id="plan-heading" style={{ margin: 0 }}>
-          Today&apos;s Plan — {plan.city}
-        </h2>
-        <span style={{ fontSize: '0.85em', color: 'var(--text-muted)' }}>
-          Rules v{plan.rules_version} · AQI {plan.aqi}
-        </span>
-      </div>
+        Today&apos;s Plan — {plan.city}
+      </h1>
+      <p className="mt-0 mb-4 text-[15px] text-ink-2">
+        AQI <span className="tabular-nums">{plan.aqi}</span>
+        {resolvedBestWindow ? ` · Best window: ${resolvedBestWindow}` : ''}
+      </p>
 
       {offlineFallback && (
-        <p className="badge-warn" style={{ marginTop: '0.5rem' }}>
-          Offline / cached plan shown (API unreachable).
-        </p>
+        <p className="mt-0 mb-3 text-[15px] text-ink-2">Showing cached plan while offline.</p>
       )}
 
-      <ol style={{ listStyle: 'none', padding: 0, margin: '1rem 0 0 0' }}>
-        {plan.actions.map((action: ApiPlanAction) => {
-          const isOpen = openAssumptionsId === action.id;
-          return (
-            <li
-              key={action.id}
-              style={{
-                border: '1px solid var(--border-subtle)',
-                borderRadius: '10px',
-                padding: '0.85rem',
-                marginBottom: '0.75rem',
-                background: 'var(--bg-subtle)',
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  flexWrap: 'wrap',
-                }}
-              >
-                <div>
-                  <span
-                    style={{ fontSize: '0.85em', fontWeight: 700, color: 'var(--brand-primary)' }}
-                  >
-                    {action.time_slot}
-                  </span>
-                  <div style={{ fontWeight: 700 }}>{action.title}</div>
-                </div>
-                <div style={{ display: 'flex', gap: '0.4rem' }}>
-                  <button
-                    type="button"
-                    className={`btn ${action.status === 'done' ? 'btn-primary' : ''}`}
-                    onClick={() =>
-                      onActionStatus(action.id, action.status === 'done' ? 'pending' : 'done')
-                    }
-                  >
-                    {action.status === 'done' ? 'Done ✓' : 'Done'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() =>
-                      onActionStatus(action.id, action.status === 'skipped' ? 'pending' : 'skipped')
-                    }
-                  >
-                    {action.status === 'skipped' ? 'Skipped' : 'Skip'}
-                  </button>
-                </div>
-              </div>
+      {ribbonHours.length > 0 && (
+        <AirDayRibbon
+          hours={ribbonHours}
+          bestStartTs={forecast?.best_window?.start}
+          bestEndTs={forecast?.best_window?.end}
+          worstStartTs={forecast?.worst_window?.start}
+          worstEndTs={forecast?.worst_window?.end}
+          pins={pins}
+          title="Actions on today's air"
+        />
+      )}
 
-              {action.why_value !== null && (
-                <div style={{ marginTop: '0.5rem', fontSize: '0.9em', color: 'var(--text-muted)' }}>
-                  <strong>Why this matters:</strong> {action.why_label ?? 'Estimated impact'} —{' '}
-                  <strong>
-                    {action.why_value} {action.why_unit}
-                  </strong>{' '}
-                  (confidence: {action.why_confidence ?? 'low'}
-                  {action.why_confidence === 'low' ? ', rough estimate' : ''}){' '}
-                  <button
-                    type="button"
-                    className="btn"
-                    style={{ padding: '0.15rem 0.5rem', fontSize: '0.85em', marginLeft: '0.35rem' }}
-                    aria-expanded={isOpen}
-                    onClick={() => setOpenAssumptionsId(isOpen ? null : action.id)}
-                  >
-                    {isOpen ? 'Hide assumptions' : 'Assumptions'}
-                  </button>
-                </div>
-              )}
+      {plan.actions.length === 0 ? (
+        <p className="mt-6 border-t border-rule pt-4 text-ink-2">
+          Nothing scheduled. The air is good for normal routines.
+        </p>
+      ) : (
+        <ol className="m-0 mt-6 list-none p-0">
+          {(simpleMode
+            ? plan.actions.filter((a) => a.status !== 'done').slice(0, 1)
+            : plan.actions.slice(0, 8)
+          ).map((action: ApiPlanAction, idx: number) => {
+            const displayTime =
+              idx === 0 && forecast?.best_window
+                ? formatTimeIST(forecast.best_window.start)
+                : idx === 0 && resolvedBestWindow
+                  ? resolvedBestWindow.split(' to ')[0]
+                  : formatSlotIST(action.time_slot);
 
-              {isOpen && (
-                <aside
-                  aria-label="Calculation assumptions"
-                  style={{
-                    marginTop: '0.5rem',
-                    padding: '0.6rem 0.75rem',
-                    background: 'var(--bg-surface)',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-subtle)',
-                    fontSize: '0.85em',
-                  }}
+            if (action.status === 'done') {
+              return (
+                <li
+                  key={action.id}
+                  className="flex items-center justify-between gap-3 border-t border-rule py-3 text-ink-2"
                 >
-                  <div>
-                    <strong>Calc ID:</strong> {action.why_calc_id}
+                  <span className="text-[15px]">
+                    <span className="tabular-nums font-medium">{displayTime}</span> —{' '}
+                    {cleanCopy(action.title)} (Done)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onActionStatus(action.id, 'pending')}
+                    className="min-h-12 cursor-pointer border-0 bg-transparent p-0 text-[15px] text-teal underline"
+                  >
+                    Undo
+                  </button>
+                </li>
+              );
+            }
+
+            const numKey =
+              action.why_value !== null ? `${action.why_value}:${action.why_unit ?? ''}` : null;
+            const showNumber = numKey !== null && !seenNumbers.has(numKey);
+            if (numKey !== null) seenNumbers.add(numKey);
+
+            return (
+              <li key={action.id} className="border-t border-rule py-4">
+                <div className="flex flex-col gap-2 md:flex-row md:items-baseline md:justify-between">
+                  <div className="flex flex-col gap-1 md:flex-row md:gap-4">
+                    <span className="tabular-nums shrink-0 text-[15px] font-bold text-ink">
+                      {displayTime}
+                    </span>
+                    <div>
+                      <div className="text-[18px] font-bold text-ink">
+                        {cleanCopy(action.title)}
+                      </div>
+                      <p className="mt-1 mb-0 text-[16px] text-ink-2">{reasonForAction(action)}</p>
+                    </div>
                   </div>
-                  <ul style={{ margin: '0.35rem 0 0 1rem', padding: 0 }}>
-                    {action.why_assumptions.map((a, idx) => (
-                      <li key={idx}>{a}</li>
-                    ))}
-                  </ul>
-                </aside>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+
+                  <div className="flex shrink-0 items-center gap-4">
+                    <button
+                      type="button"
+                      onClick={() => onActionStatus(action.id, 'done')}
+                      className="min-h-12 cursor-pointer border-0 bg-transparent p-0 text-[15px] font-medium text-teal underline"
+                    >
+                      Done
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onActionStatus(
+                          action.id,
+                          action.status === 'skipped' ? 'pending' : 'skipped',
+                        )
+                      }
+                      className="min-h-12 cursor-pointer border-0 bg-transparent p-0 text-[15px] font-medium text-ink-2 underline"
+                    >
+                      {action.status === 'skipped' ? 'Unskip' : 'Skip'}
+                    </button>
+                  </div>
+                </div>
+
+                {(showNumber || action.why_assumptions.length > 0) && (
+                  <div className="mt-2">
+                    <Expander label="Why this matters">
+                      <div className="grid gap-2 text-[15px]">
+                        {showNumber && (
+                          <div>
+                            {cleanCopy(action.why_label ?? 'Estimated impact')}:{' '}
+                            <strong className="tabular-nums">
+                              {action.why_value} {cleanCopy(action.why_unit ?? '')}
+                            </strong>{' '}
+                            (<ConfidenceText confidence={action.why_confidence ?? 'low'} />)
+                          </div>
+                        )}
+                        {action.why_assumptions.length > 0 && (
+                          <ul className="m-0 list-disc pl-5 text-ink-2">
+                            {action.why_assumptions.map((a, i) => (
+                              <li key={i}>{cleanCopy(a)}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </Expander>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
     </section>
   );
 }

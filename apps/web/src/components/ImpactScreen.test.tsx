@@ -92,6 +92,7 @@ describe('ImpactScreen', () => {
     const matches = screen.getAllByText(
       /Estimate based on a default routine, not your actual day/i,
     );
-    expect(matches.length).toBeGreaterThanOrEqual(2);
+    expect(matches.length).toBe(1);
+    expect(screen.queryByText(/0 hours/i)).toBeNull();
   });
 });

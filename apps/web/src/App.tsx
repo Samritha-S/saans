@@ -8,10 +8,13 @@ import {
   type ApiDailyImpact,
   type ApiDailyPlan,
 } from './api/client';
-import { Dashboard } from './components/Dashboard';
+import { IconAsk, IconImpact, IconMore, IconPlan, IconToday } from './components/Icons';
+import { TodayScreen } from './components/TodayScreen';
+import { OfflineLine } from './components/ui/OfflineLine';
 import { FIXTURE_AIR, FIXTURE_DAILY_IMPACT, makeFixtureForecast } from './data/fixtures';
 import { t } from './i18n';
 import type { CurrentAirData, ForecastData, OnboardingProfile } from './types/airwise';
+import { formatTimeIST, formatWindowRangeIST } from './utils/ist';
 
 const PlanScreen = lazy(() =>
   import('./components/PlanScreen').then((m) => ({ default: m.PlanScreen })),
@@ -28,6 +31,9 @@ const OnboardingFlow = lazy(() =>
 const SettingsScreen = lazy(() =>
   import('./components/SettingsScreen').then((m) => ({ default: m.SettingsScreen })),
 );
+const MoreScreen = lazy(() =>
+  import('./components/MoreScreen').then((m) => ({ default: m.MoreScreen })),
+);
 const ChatScreen = lazy(() =>
   import('./components/ChatScreen').then((m) => ({ default: m.ChatScreen })),
 );
@@ -35,8 +41,17 @@ const ChatScreen = lazy(() =>
 const CACHED_AIR_KEY = 'airwise_cached_air';
 const CACHED_PLAN_KEY = 'airwise_cached_plan';
 
-type Route = 'dashboard' | 'plan' | 'impact' | 'indoor' | 'chat' | 'onboarding' | 'settings';
+type PrimaryTab = 'today' | 'plan' | 'ask' | 'impact' | 'more';
+type SubView = PrimaryTab | 'indoor' | 'onboarding' | 'settings';
 type TextSize = 'normal' | 'large' | 'xlarge';
+
+function routeFromHash(): SubView {
+  const hash = window.location.hash.replace('#', '').toLowerCase();
+  if (hash === 'plan' || hash === 'ask' || hash === 'impact' || hash === 'more') {
+    return hash;
+  }
+  return 'today';
+}
 
 const DEFAULT_PROFILE: OnboardingProfile = {
   city: 'Delhi',
@@ -54,13 +69,14 @@ const DEFAULT_PROFILE: OnboardingProfile = {
 };
 
 export function App() {
-  const [route, setRoute] = useState<Route>('dashboard');
+  const [route, setRoute] = useState<SubView>(() => routeFromHash());
   const [profile, setProfile] = useState<OnboardingProfile>(DEFAULT_PROFILE);
   const [textSize, setTextSize] = useState<TextSize>('normal');
   const [highContrast, setHighContrast] = useState(false);
+  const [simpleMode, setSimpleMode] = useState(false);
 
-  const [air, setAir] = useState<CurrentAirData>(FIXTURE_AIR.Delhi);
-  const [forecast, setForecast] = useState<ForecastData>(makeFixtureForecast('Delhi'));
+  const [air, setAir] = useState<CurrentAirData>(() => FIXTURE_AIR.Delhi);
+  const [forecast, setForecast] = useState<ForecastData>(() => makeFixtureForecast('Delhi'));
   const [dailyImpact, setDailyImpact] = useState<ApiDailyImpact | null>(null);
   const [plan, setPlan] = useState<ApiDailyPlan | null>(null);
   const [loading, setLoading] = useState(false);
@@ -69,7 +85,22 @@ export function App() {
   const [isOffline, setIsOffline] = useState(
     typeof navigator !== 'undefined' ? !navigator.onLine : false,
   );
-  const [cachedAgeMinutes, setCachedAgeMinutes] = useState<number>(0);
+  const [cachedAtMs, setCachedAtMs] = useState<number>(() => Date.now());
+
+  function navigateTo(next: SubView) {
+    setRoute(next);
+    const hashTarget: PrimaryTab =
+      next === 'indoor' || next === 'onboarding' || next === 'settings' ? 'more' : next;
+    if (window.location.hash !== `#${hashTarget}`) {
+      window.location.hash = hashTarget;
+    }
+  }
+
+  useEffect(() => {
+    const onHashChange = () => setRoute(routeFromHash());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   useEffect(() => {
     const handleOnline = () => setIsOffline(false);
@@ -85,7 +116,8 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.textSize = textSize;
     document.documentElement.dataset.contrast = highContrast ? 'high' : 'normal';
-  }, [textSize, highContrast]);
+    document.documentElement.dataset.simple = simpleMode ? 'true' : 'false';
+  }, [textSize, highContrast, simpleMode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,26 +125,16 @@ export function App() {
       setLoading(true);
       setError(null);
       try {
-        const [liveAir, liveForecast] = await Promise.all([
+        const initialPm25 = (FIXTURE_AIR[profile.city] ?? FIXTURE_AIR.Delhi).pollutants.pm25 ?? 90;
+        const impactPromise = fetchDailyImpact(initialPm25, Math.round(initialPm25 * 0.45)).then(
+          (d) => {
+            if (!cancelled) setDailyImpact(d);
+            return d;
+          },
+        );
+        const [liveAir, liveForecast, livePlan, initialImpact] = await Promise.all([
           fetchCurrentAir(profile.city),
           fetchForecast(profile.city),
-        ]);
-        if (cancelled) return;
-        setAir(liveAir);
-        setForecast(liveForecast);
-        setOfflineCached(false);
-        try {
-          localStorage.setItem(
-            CACHED_AIR_KEY,
-            JSON.stringify({ data: liveAir, cachedAt: Date.now() }),
-          );
-        } catch {
-          // Ignore storage quota errors
-        }
-
-        const pm25 = liveAir.pollutants.pm25 ?? 90;
-        const [liveImpact, livePlan] = await Promise.all([
-          fetchDailyImpact(pm25, Math.round(pm25 * 0.45)),
           fetchTodayPlan({
             city: profile.city,
             sensitivityLevel: profile.sensitivityLevel,
@@ -120,27 +142,39 @@ export function App() {
             hasPurifier: profile.hasPurifier,
             commuteMode: profile.commuteMode,
           }),
+          impactPromise,
         ]);
         if (cancelled) return;
+        const pm25 = liveAir.pollutants.pm25 ?? 90;
+        const liveImpact =
+          pm25 !== initialPm25
+            ? await fetchDailyImpact(pm25, Math.round(pm25 * 0.45))
+            : initialImpact;
+        if (cancelled) return;
+        const nowMs = Date.now();
+        setAir(liveAir);
+        setForecast(liveForecast);
         setDailyImpact(liveImpact);
         setPlan(livePlan);
+        setOfflineCached(false);
+        setCachedAtMs(nowMs);
         try {
+          localStorage.setItem(CACHED_AIR_KEY, JSON.stringify({ data: liveAir, cachedAt: nowMs }));
           localStorage.setItem(
             CACHED_PLAN_KEY,
-            JSON.stringify({ data: livePlan, cachedAt: Date.now() }),
+            JSON.stringify({ data: livePlan, cachedAt: nowMs }),
           );
         } catch {
           // Ignore storage quota errors
         }
       } catch {
         if (cancelled) return;
-        let ageMin = 0;
         try {
           const rawAir = localStorage.getItem(CACHED_AIR_KEY);
           if (rawAir) {
             const parsedAir = JSON.parse(rawAir) as { data: CurrentAirData; cachedAt: number };
             setAir(parsedAir.data);
-            ageMin = Math.max(0, Math.round((Date.now() - parsedAir.cachedAt) / 60000));
+            setCachedAtMs(parsedAir.cachedAt);
           } else {
             setAir(FIXTURE_AIR[profile.city] ?? FIXTURE_AIR.Delhi);
           }
@@ -152,7 +186,6 @@ export function App() {
         } catch {
           setAir(FIXTURE_AIR[profile.city] ?? FIXTURE_AIR.Delhi);
         }
-        setCachedAgeMinutes(ageMin);
         setForecast(makeFixtureForecast(profile.city));
         setOfflineCached(true);
       } finally {
@@ -194,179 +227,176 @@ export function App() {
       }
     : FIXTURE_DAILY_IMPACT;
 
+  const activePrimary: PrimaryTab =
+    route === 'indoor' || route === 'onboarding' || route === 'settings' ? 'more' : route;
+
+  const navItems: Array<{ key: PrimaryTab; label: string; icon: React.ReactNode }> = [
+    { key: 'today', label: 'Today', icon: <IconToday size={20} /> },
+    { key: 'plan', label: 'Plan', icon: <IconPlan size={20} /> },
+    { key: 'ask', label: 'Ask', icon: <IconAsk size={20} /> },
+    { key: 'impact', label: 'Impact', icon: <IconImpact size={20} /> },
+    { key: 'more', label: 'More', icon: <IconMore size={20} /> },
+  ];
+
+  const hasSensitive =
+    profile.sensitivityLevel === 'elevated' ||
+    profile.members.some(
+      (m) =>
+        m.ageBand === '0-5' ||
+        m.ageBand === '6-12' ||
+        m.ageBand === '60+' ||
+        m.respiratory ||
+        m.pregnant ||
+        m.cardiac,
+    );
+
+  const bestWindowText = forecast.best_window
+    ? formatWindowRangeIST(forecast.best_window.start, forecast.best_window.end)
+    : null;
+
   return (
-    <div className="app-shell">
-      <a className="skip-link" href="#main-content">
+    <div className="flex min-h-screen flex-col pb-[76px] md:flex-row md:pb-0">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-teal focus:px-3 focus:py-2 focus:text-teal-text"
+      >
         Skip to main content
       </a>
-      <header className="app-header">
-        <div>
-          <h1 style={{ margin: 0, color: 'var(--brand-primary)' }}>{t('appTitle')}</h1>
-          <p style={{ margin: 0, fontSize: '0.9em', color: 'var(--text-muted)' }}>
-            {t('appTagline')}
-          </p>
-        </div>
 
-        <nav aria-label="Primary" className="nav-tabs">
-          {(
-            [
-              ['dashboard', t('navDashboard')],
-              ['plan', "Today's Plan"],
-              ['impact', 'Impact'],
-              ['indoor', 'Indoor'],
-              ['chat', 'Chat'],
-              ['onboarding', t('navOnboarding')],
-              ['settings', 'Settings & Privacy'],
-            ] as const
-          ).map(([key, label]) => (
+      <nav
+        aria-label="Primary"
+        className="fixed right-0 bottom-0 left-0 z-40 grid grid-cols-5 border-t border-rule bg-paper md:sticky md:top-0 md:h-screen md:w-[200px] md:shrink-0 md:grid-cols-1 md:content-start md:gap-2 md:border-t-0 md:border-r md:px-3 md:py-5"
+      >
+        {navItems.map((item) => {
+          const isActive = activePrimary === item.key;
+          return (
             <button
-              key={key}
+              key={item.key}
               type="button"
-              className={`btn ${route === key ? 'btn-primary' : ''}`}
-              aria-current={route === key ? 'page' : undefined}
-              onClick={() => setRoute(key)}
+              aria-current={isActive ? 'page' : undefined}
+              onClick={() => navigateTo(item.key)}
+              className={`flex min-h-14 cursor-pointer flex-col items-center justify-center gap-0.5 border-0 border-t-[3px] px-1 py-1 text-[13px] md:min-h-12 md:flex-row md:justify-start md:gap-3 md:border-t-0 md:border-l-[3px] md:px-3 md:py-2 md:text-[15px] ${
+                isActive
+                  ? 'border-teal bg-paper-2 font-bold text-ink'
+                  : 'border-transparent bg-transparent font-medium text-ink-2'
+              }`}
             >
-              {label}
+              {item.icon}
+              <span>{item.label}</span>
             </button>
-          ))}
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-            <span style={{ fontSize: '0.85em' }}>{t('textSizeLabel')}</span>
-            <select
-              aria-label={t('textSizeLabel')}
-              value={textSize}
-              onChange={(e) => setTextSize(e.target.value as TextSize)}
-            >
-              <option value="normal">Normal</option>
-              <option value="large">Large</option>
-              <option value="xlarge">Extra Large</option>
-            </select>
-          </label>
-          <button
-            type="button"
-            className="btn"
-            aria-pressed={highContrast}
-            onClick={() => setHighContrast((v) => !v)}
-          >
-            {t('highContrastLabel')}
-          </button>
-        </nav>
-      </header>
+          );
+        })}
+      </nav>
 
-      <main id="main-content" tabIndex={-1} style={{ padding: '1rem 0' }}>
-        {(isOffline || offlineCached) && (
-          <p
-            role="status"
-            style={{
-              marginTop: 0,
-              marginBottom: '0.75rem',
-              padding: '0.5rem 0.75rem',
-              borderRadius: '0.5rem',
-              border: '1px solid var(--border-subtle)',
-              backgroundColor: 'var(--accent-amber-soft)',
-              fontSize: '0.9em',
-            }}
-          >
-            Offline mode — showing cached data from{' '}
-            {cachedAgeMinutes === 0 ? 'just now' : `${cachedAgeMinutes} min ago`}.
-          </p>
-        )}
-        {route === 'dashboard' && (
-          <Dashboard
-            city={profile.city}
-            air={air}
-            forecast={forecast}
-            impact={impactSummary}
-            loading={loading}
-            error={error}
-            offlineCached={offlineCached}
-            onCityChange={(city) => setProfile((p) => ({ ...p, city }))}
-          />
-        )}
-        {route === 'plan' && (
-          <Suspense
-            fallback={
-              <section className="card">
-                <p>Loading plan…</p>
-              </section>
-            }
-          >
-            <PlanScreen
+      <div className="flex flex-1 flex-col">
+        <main id="main-content" tabIndex={-1} className="flex-1 py-4 pb-8">
+          {(isOffline || offlineCached) && (
+            <div className="mx-auto max-w-[960px] px-5">
+              <OfflineLine timeLabel={`${formatTimeIST(new Date(cachedAtMs))} IST`} />
+            </div>
+          )}
+
+          {route === 'today' && (
+            <TodayScreen
+              city={profile.city}
+              air={air}
+              forecast={forecast}
+              impact={impactSummary}
               plan={plan}
               loading={loading}
-              offlineFallback={offlineCached}
-              onActionStatus={handleActionStatus}
+              error={error}
+              hasSensitiveMember={hasSensitive}
+              profileIsEmpty={profile.members.length <= 1 && !profile.consentHealth}
+              simpleMode={simpleMode}
+              onCityChange={(city) => setProfile((p) => ({ ...p, city }))}
+              onOpenPlan={() => navigateTo('plan')}
+              onOpenImpact={() => navigateTo('impact')}
+              onOpenOnboarding={() => navigateTo('onboarding')}
             />
-          </Suspense>
-        )}
-        {route === 'impact' && (
-          <Suspense
-            fallback={
-              <section className="card">
-                <p>Loading impact…</p>
-              </section>
-            }
-          >
-            <ImpactScreen impact={dailyImpact} loading={loading} city={profile.city} />
-          </Suspense>
-        )}
-        {route === 'indoor' && (
-          <Suspense
-            fallback={
-              <section className="card">
-                <p>Loading indoor tools…</p>
-              </section>
-            }
-          >
-            <IndoorScreen hasPurifier={profile.hasPurifier} budgetBand={profile.budgetBand} />
-          </Suspense>
-        )}
-        {route === 'chat' && (
-          <Suspense
-            fallback={
-              <section className="card">
-                <p>Loading chat…</p>
-              </section>
-            }
-          >
-            <ChatScreen city={profile.city} isOffline={isOffline} />
-          </Suspense>
-        )}
-        {route === 'onboarding' && (
-          <Suspense
-            fallback={
-              <section className="card">
-                <p>Loading setup…</p>
-              </section>
-            }
-          >
-            <OnboardingFlow
-              initial={profile}
-              onComplete={(next) => {
-                setProfile(next);
-                setRoute('dashboard');
-              }}
-            />
-          </Suspense>
-        )}
-        {route === 'settings' && (
-          <Suspense
-            fallback={
-              <section className="card">
-                <p>Loading settings…</p>
-              </section>
-            }
-          >
-            <SettingsScreen profile={profile} onProfileChange={setProfile} />
-          </Suspense>
-        )}
-      </main>
+          )}
+          {route !== 'today' && (
+            <div className="mx-auto max-w-[760px] px-5">
+              {route === 'plan' && (
+                <Suspense fallback={<p>Loading plan…</p>}>
+                  <PlanScreen
+                    plan={plan}
+                    forecast={forecast}
+                    loading={loading}
+                    offlineFallback={offlineCached}
+                    bestWindowText={bestWindowText}
+                    simpleMode={simpleMode}
+                    onActionStatus={handleActionStatus}
+                  />
+                </Suspense>
+              )}
+              {route === 'ask' && (
+                <Suspense fallback={<p>Loading assistant…</p>}>
+                  <ChatScreen city={profile.city} isOffline={isOffline} />
+                </Suspense>
+              )}
+              {route === 'impact' && (
+                <Suspense fallback={<p>Loading impact…</p>}>
+                  <ImpactScreen
+                    impact={dailyImpact}
+                    forecast={forecast}
+                    loading={loading}
+                    city={profile.city}
+                  />
+                </Suspense>
+              )}
+              {route === 'more' && (
+                <Suspense fallback={<p>Loading menu…</p>}>
+                  <MoreScreen
+                    textSize={textSize}
+                    highContrast={highContrast}
+                    simpleMode={simpleMode}
+                    onTextSizeChange={setTextSize}
+                    onToggleHighContrast={() => setHighContrast((v) => !v)}
+                    onToggleSimpleMode={() => setSimpleMode((v) => !v)}
+                    onNavigateSubView={(sub) => navigateTo(sub)}
+                  />
+                </Suspense>
+              )}
+              {route === 'indoor' && (
+                <Suspense fallback={<p>Loading indoor tools…</p>}>
+                  <IndoorScreen
+                    hasPurifier={profile.hasPurifier}
+                    budgetBand={profile.budgetBand}
+                    outdoorPm25={air.pollutants.pm25 ?? null}
+                  />
+                </Suspense>
+              )}
+              {route === 'onboarding' && (
+                <Suspense fallback={<p>Loading setup…</p>}>
+                  <OnboardingFlow
+                    initial={profile}
+                    textSize={textSize}
+                    onTextSizeChange={setTextSize}
+                    currentAqi={air.aqi}
+                    bestWindowText={bestWindowText}
+                    onComplete={(next) => {
+                      setProfile(next);
+                      navigateTo('today');
+                    }}
+                  />
+                </Suspense>
+              )}
+              {route === 'settings' && (
+                <Suspense fallback={<p>Loading settings…</p>}>
+                  <SettingsScreen profile={profile} onProfileChange={setProfile} />
+                </Suspense>
+              )}
+            </div>
+          )}
+        </main>
 
-      <footer className="app-footer">
-        <p className="emergency-footer">{t('footerEmergency')}</p>
-        <p role="note" style={{ margin: 0 }}>
-          {t('footerDisclaimer')}
-        </p>
-      </footer>
+        <footer className="mx-auto w-full max-w-[960px] border-t border-rule px-5 py-4 text-[15px] text-ink-2">
+          <p className="mt-0 mb-1 font-bold text-ink">{t('footerEmergency')}</p>
+          <p role="note" className="m-0">
+            {t('footerDisclaimer')}
+          </p>
+        </footer>
+      </div>
     </div>
   );
 }

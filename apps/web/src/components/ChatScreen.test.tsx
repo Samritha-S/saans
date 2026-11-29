@@ -32,7 +32,8 @@ describe('ChatScreen', () => {
     );
 
     const { unmount } = render(<ChatScreen city="Delhi" />);
-    expect(await screen.findByText(/Demo mode, scripted answers/i)).toBeTruthy();
+    expect(await screen.findByText(/Demo mode: scripted answers\./i)).toBeTruthy();
+    expect(screen.getByText(/approved sources/i)).toBeTruthy();
     unmount();
 
     vi.stubGlobal(
@@ -49,11 +50,11 @@ describe('ChatScreen', () => {
 
     render(<ChatScreen city="Delhi" />);
     await waitFor(() => {
-      expect(screen.queryByText(/Demo mode, scripted answers/i)).toBeNull();
+      expect(screen.queryByText(/Demo mode: scripted answers/i)).toBeNull();
     });
   });
 
-  it('renders citations as links, handles clear chat, emergency, and no-verified-guidance states', async () => {
+  it('opens source sheet for citations, clears chat via menu, handles emergency and no-verified-guidance', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.includes('/v1/chat/status')) {
@@ -87,7 +88,7 @@ describe('ChatScreen', () => {
           ]);
         }
         return sseResponse([
-          { event: 'token', data: { text: 'PM2.5 penetrates deep into the lungs. [^c1]' } },
+          { event: 'token', data: { text: 'PM2.5 penetrates deep into the lungs.' } },
           {
             event: 'citation',
             data: {
@@ -111,19 +112,23 @@ describe('ChatScreen', () => {
     const input = screen.getByPlaceholderText(/Ask about PM2.5/i);
     const sendBtn = screen.getByRole('button', { name: /^Send$/i });
 
-    // 1. Grounded answer with clickable citation link
+    // 1. Grounded answer with numbered SourceRef opening a Sheet containing link
     fireEvent.change(input, { target: { value: 'What are PM2.5 health effects?' } });
     fireEvent.click(sendBtn);
 
+    const srcBtn = await screen.findByRole('button', { name: /Source 1: Ambient Air Quality/i });
+    fireEvent.click(srcBtn);
     const citationLink = (await screen.findByRole('link', {
-      name: /Ambient Air Quality/i,
+      name: /who\.int/i,
     })) as HTMLAnchorElement;
     expect(citationLink.href).toContain('who.int');
+    fireEvent.click(screen.getByRole('button', { name: /^Close$/i }));
 
-    // 2. Clear chat works and calls DELETE /v1/chat/session
+    // 2. Clear chat lives inside "..." menu
+    fireEvent.click(screen.getByRole('button', { name: /Chat menu/i }));
     fireEvent.click(screen.getByRole('button', { name: /Clear chat/i }));
     await waitFor(() => {
-      expect(screen.queryByRole('link', { name: /Ambient Air Quality/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Source 1: Ambient Air Quality/i })).toBeNull();
     });
     expect(
       fetchMock.mock.calls.some(
@@ -131,20 +136,21 @@ describe('ChatScreen', () => {
       ),
     ).toBe(true);
 
-    // 3. Emergency state
-    fireEvent.change(input, { target: { value: 'I have severe chest pain' } });
-    fireEvent.click(sendBtn);
-    expect(await screen.findByText(/Call 112 immediately/i)).toBeTruthy();
-
-    // 4. No-verified-guidance state
+    // 3. No-verified-guidance state
     fireEvent.change(input, { target: { value: 'What is the xylophone policy?' } });
     fireEvent.click(sendBtn);
     expect(
       await screen.findByText(/I don't have verified guidance on that specific question/i),
     ).toBeTruthy();
+
+    // 4. Emergency state opens EmergencyInterrupt
+    fireEvent.change(input, { target: { value: 'I have severe chest pain' } });
+    fireEvent.click(sendBtn);
+    const callLink = (await screen.findByRole('link', { name: /Call 112/i })) as HTMLAnchorElement;
+    expect(callLink.href).toContain('tel:112');
   });
 
-  it('keeps persistent 112 footer visible on the Chat route', async () => {
+  it('keeps persistent 112 and prototype footer visible on the Ask route', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
@@ -163,7 +169,7 @@ describe('ChatScreen', () => {
     );
 
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /^Chat$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Ask$/i }));
     expect(await screen.findByRole('heading', { name: /AirWise Assistant/i })).toBeTruthy();
     expect(screen.getByText('If this is an emergency, call 112.')).toBeTruthy();
     expect(screen.getByText(/Prototype, not medical advice/i)).toBeTruthy();

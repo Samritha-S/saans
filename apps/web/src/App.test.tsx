@@ -4,6 +4,7 @@ import { App } from './App';
 import { FIXTURE_AIR, makeFixtureForecast } from './data/fixtures';
 
 beforeEach(() => {
+  window.location.hash = '';
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
@@ -105,51 +106,44 @@ afterEach(() => {
 });
 
 describe('AirWise Web App', () => {
-  it('renders dashboard with AQI badge, persistent 112 footer, and rough estimate confidence', async () => {
+  it('renders Today hero with AQI, verdict, persistent 112 & prototype footer, and rough estimate', async () => {
     render(<App />);
-    expect(screen.getByRole('heading', { name: 'AirWise' })).toBeTruthy();
     expect(await screen.findByRole('status', { name: /AQI 348, Very Poor/i })).toBeTruthy();
+    expect(screen.getByText(/Keep children and elders indoors today/i)).toBeTruthy();
     expect(screen.getByText('If this is an emergency, call 112.')).toBeTruthy();
     expect(screen.getByText(/Prototype, not medical advice/i)).toBeTruthy();
     expect(screen.getByText(/rough estimate/i)).toBeTruthy();
   });
 
-  it('switches to Salem and shows modeled estimate labels without station name or unsafe', async () => {
+  it('switches to Salem and shows plain modeled wording without raw source IDs or unsafe', async () => {
     const { container } = render(<App />);
-    const citySelect = screen.getAllByLabelText(/City:/i)[0];
+    const citySelect = screen.getByRole('combobox', { name: /City/i });
     fireEvent.change(citySelect, { target: { value: 'Salem' } });
     expect(await screen.findByText('Estimated AQI')).toBeTruthy();
-    expect(screen.getByText('Modeled estimate for your area')).toBeTruthy();
-    expect(screen.getByText(/Model estimate for 2026-11-28T12:00:00Z/i)).toBeTruthy();
-    expect(screen.queryByText(/Age: 0 min ago/i)).toBeNull();
+    expect(screen.getByText(/Estimated air quality · Salem/i)).toBeTruthy();
+    expect(screen.queryByText(/open-meteo-modeled/i)).toBeNull();
     expect(screen.queryByText(/Sona College/i)).toBeNull();
     expect(container.textContent?.toLowerCase()).not.toContain('unsafe');
   });
 
-  it('navigates across Plan, Impact, Onboarding, and Settings & Privacy screens', async () => {
+  it('navigates across the 5 primary tabs and More subviews', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /High contrast/i }));
-    expect(document.documentElement.dataset.contrast).toBe('high');
 
-    fireEvent.click(screen.getByRole('button', { name: /Today's Plan/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Plan$/i }));
     expect(await screen.findByRole('heading', { name: /Today's Plan/i })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Ask$/i }));
+    expect(await screen.findByRole('heading', { name: /AirWise Assistant/i })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /^Impact$/i }));
     expect(await screen.findByRole('heading', { name: /Your Daily Exposure/i })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /^Chat$/i }));
-    expect(await screen.findByRole('heading', { name: /AirWise Assistant/i })).toBeTruthy();
-    expect(screen.getByText(/Demo mode, scripted answers/i)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Clear chat/i })).toBeTruthy();
-    expect(screen.getByText('If this is an emergency, call 112.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^More$/i }));
+    expect(await screen.findByRole('heading', { name: /^More$/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /High contrast/i }));
+    expect(document.documentElement.dataset.contrast).toBe('high');
 
-    fireEvent.click(screen.getByRole('button', { name: /Setup Profile/i }));
-    expect(await screen.findByRole('heading', { name: /Quick Family Setup/i })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: /Settings & Privacy/i }));
-    expect(
-      await screen.findByRole('heading', { name: /Privacy & Consent Management/i }),
-    ).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Delete My Data/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Settings and Privacy/i }));
+    expect(await screen.findByRole('heading', { name: /Settings and Privacy/i })).toBeTruthy();
   });
 });

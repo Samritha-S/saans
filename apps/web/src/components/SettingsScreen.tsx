@@ -12,6 +12,19 @@ interface SettingsScreenProps {
   onProfileChange: (next: OnboardingProfile) => void;
 }
 
+function describeThreshold(aqi: number): string {
+  if (aqi <= 100) {
+    return 'Moderate (AQI 100) — recommended when children, elders, or respiratory/cardiac sensitivity are at home';
+  }
+  if (aqi <= 200) {
+    return 'Poor (AQI 200) — recommended for general households';
+  }
+  if (aqi <= 300) {
+    return 'Very Poor (AQI 300) — alerts only on severe spikes';
+  }
+  return 'Severe (AQI 301+) — alerts only on extreme smog';
+}
+
 export function SettingsScreen({ profile, onProfileChange }: SettingsScreenProps) {
   const [city, setCity] = useState(profile.city);
   const [householdSize, setHouseholdSize] = useState(profile.householdSize);
@@ -72,7 +85,11 @@ export function SettingsScreen({ profile, onProfileChange }: SettingsScreenProps
           : `Consent withdrawn for ${type}; covered data removed.`,
       );
     } catch {
-      setStatusMsg(`Updated ${type} consent locally.`);
+      setStatusMsg(
+        granted
+          ? `Consent granted for ${type} on this device.`
+          : `Consent withdrawn for ${type} on this device.`,
+      );
     }
   }
 
@@ -93,39 +110,59 @@ export function SettingsScreen({ profile, onProfileChange }: SettingsScreenProps
     } catch {
       // Clear local session even if server unreachable
     }
+    try {
+      localStorage.removeItem('airwise_cached_air');
+      localStorage.removeItem('airwise_cached_plan');
+      localStorage.removeItem('airwise_manual_indoor_pm25');
+    } catch {
+      // Ignore storage errors
+    }
     setConfirmDelete(false);
     setExportedJson(null);
     setStatusMsg('All user data permanently deleted.');
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <section className="card" aria-labelledby="settings-profile-heading">
-        <h2 id="settings-profile-heading" style={{ marginTop: 0 }}>
-          Settings &amp; Profile
-        </h2>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', maxWidth: '24rem' }}>
-          <label>
-            City:{' '}
-            <select value={city} onChange={(e) => setCity(e.target.value)}>
+    <div className="grid gap-6 py-2">
+      <section aria-labelledby="settings-profile-heading">
+        <h1
+          id="settings-profile-heading"
+          className="mt-0 mb-3 text-[22px] font-bold md:text-[26px]"
+          style={{ fontFamily: 'var(--font-display)' }}
+        >
+          Settings and Privacy
+        </h1>
+        <div className="grid max-w-[26rem] gap-3">
+          <label className="grid gap-1">
+            <span className="text-[15px] font-medium">City</span>
+            <select
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              className="min-h-12 border border-rule bg-paper px-3 text-ink"
+            >
               <option value="Delhi">Delhi</option>
               <option value="Lucknow">Lucknow</option>
               <option value="Salem">Salem</option>
             </select>
           </label>
-          <label>
-            Household size:{' '}
+          <label className="grid gap-1">
+            <span className="text-[15px] font-medium">Household size</span>
             <input
               type="number"
               min={1}
               max={20}
               value={householdSize}
               onChange={(e) => setHouseholdSize(Number(e.target.value) || 1)}
+              className="min-h-12 border border-rule bg-paper px-3 text-ink"
             />
           </label>
-          <label>
-            Language:{' '}
-            <select aria-label="Language" defaultValue="en">
+          <label className="grid gap-1">
+            <span className="text-[15px] font-medium">Language</span>
+            <select
+              aria-label="Language"
+              defaultValue="en"
+              className="min-h-12 border border-rule bg-paper px-3 text-ink"
+            >
               <option value="en">English</option>
               <option value="hi" disabled>
                 Hindi (coming in v1.1)
@@ -135,100 +172,169 @@ export function SettingsScreen({ profile, onProfileChange }: SettingsScreenProps
               </option>
             </select>
           </label>
-          <button type="button" className="btn btn-primary" onClick={handleSaveProfile}>
-            Save Profile
-          </button>
+          <div>
+            <button
+              type="button"
+              onClick={handleSaveProfile}
+              className="min-h-12 cursor-pointer border-0 bg-teal px-5 text-[15px] font-bold text-teal-text"
+            >
+              Save profile
+            </button>
+          </div>
         </div>
       </section>
 
-      <section className="card" aria-labelledby="alert-prefs-heading">
-        <h2 id="alert-prefs-heading" style={{ marginTop: 0 }}>
-          Alert Preferences (Preview — no alerts sent yet)
+      <section aria-labelledby="alert-prefs-heading" className="border-t border-rule pt-5">
+        <h2
+          id="alert-prefs-heading"
+          className="mt-0 mb-1 text-[20px] font-bold"
+          style={{ fontFamily: 'var(--font-display)' }}
+        >
+          Alert preferences
         </h2>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', maxWidth: '24rem' }}>
-          <label>
-            Channel:{' '}
-            <select value={alertChannel} onChange={(e) => setAlertChannel(e.target.value)}>
-              <option value="web_push">Web Push</option>
+        <p className="mt-0 mb-3 text-[15px] text-ink-2">
+          Max 3 alerts per day. Alerts are paused during quiet hours.
+        </p>
+        <div className="grid max-w-[26rem] gap-3">
+          <label className="grid gap-1">
+            <span className="text-[15px] font-medium">Channel</span>
+            <select
+              value={alertChannel}
+              onChange={(e) => setAlertChannel(e.target.value)}
+              className="min-h-12 border border-rule bg-paper px-3 text-ink"
+            >
+              <option value="web_push">Web Push (preview)</option>
             </select>
           </label>
-          <label>
-            Alert AQI threshold:{' '}
+          <label className="grid gap-1">
+            <span className="text-[15px] font-medium">Alert AQI threshold</span>
             <input
               type="number"
               min={50}
               max={400}
               value={thresholdAqi}
               onChange={(e) => setThresholdAqi(Number(e.target.value) || 200)}
+              className="min-h-12 border border-rule bg-paper px-3 text-ink"
             />
+            <span className="text-[13px] text-ink-2">{describeThreshold(thresholdAqi)}</span>
           </label>
-          <label>
-            Quiet hours:{' '}
-            <input type="time" value={quietStart} onChange={(e) => setQuietStart(e.target.value)} />{' '}
-            to <input type="time" value={quietEnd} onChange={(e) => setQuietEnd(e.target.value)} />
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="grid gap-1">
+              <span className="text-[15px] font-medium">Quiet hours start</span>
+              <input
+                type="time"
+                value={quietStart}
+                onChange={(e) => setQuietStart(e.target.value)}
+                className="min-h-12 border border-rule bg-paper px-3 text-ink"
+              />
+            </label>
+            <label className="grid gap-1">
+              <span className="text-[15px] font-medium">Quiet hours end</span>
+              <input
+                type="time"
+                value={quietEnd}
+                onChange={(e) => setQuietEnd(e.target.value)}
+                className="min-h-12 border border-rule bg-paper px-3 text-ink"
+              />
+            </label>
+          </div>
         </div>
       </section>
 
-      <section className="card" aria-labelledby="privacy-controls-heading">
-        <h2 id="privacy-controls-heading" style={{ marginTop: 0 }}>
-          Privacy &amp; Consent Management
+      <section aria-labelledby="privacy-controls-heading" className="border-t border-rule pt-5">
+        <h2
+          id="privacy-controls-heading"
+          className="mt-0 mb-3 text-[20px] font-bold"
+          style={{ fontFamily: 'var(--font-display)' }}
+        >
+          Consent switches
         </h2>
-        {(
-          [
-            ['location', 'Coarse location storage (~1 km grid)'],
-            ['health_sensitivity', 'Encrypted household health sensitivity flags'],
-            ['alerts', 'Personalized AQI alerts'],
-            ['analytics', 'Aggregated privacy-friendly analytics'],
-          ] as const
-        ).map(([key, label]) => (
-          <label key={key} style={{ display: 'block', marginBottom: '0.45rem' }}>
-            <input
-              type="checkbox"
-              checked={consents[key]}
-              onChange={(e) => handleToggleConsent(key, e.target.checked)}
-            />{' '}
-            {label}
-          </label>
-        ))}
+        <div className="grid gap-1">
+          {(
+            [
+              ['location', 'Coarse location storage (~1 km grid)'],
+              ['health_sensitivity', 'Encrypted household health sensitivity flags'],
+              ['alerts', 'Personalized AQI alerts'],
+              ['analytics', 'Aggregated privacy-friendly analytics'],
+            ] as const
+          ).map(([key, label]) => (
+            <label key={key} className="flex min-h-12 items-center gap-3">
+              <input
+                type="checkbox"
+                checked={consents[key]}
+                onChange={(e) => handleToggleConsent(key, e.target.checked)}
+                className="h-5 w-5"
+              />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+      </section>
 
-        <div style={{ marginTop: '1rem', display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-          <button type="button" className="btn" onClick={handleExport}>
+      <section aria-labelledby="your-data-heading" className="border-t border-rule pt-5">
+        <h2
+          id="your-data-heading"
+          className="mt-0 mb-2 text-[20px] font-bold"
+          style={{ fontFamily: 'var(--font-display)' }}
+        >
+          Your data
+        </h2>
+        <p className="mt-0 mb-3 text-[15px] text-ink-2">
+          Download a copy of your profile or permanently delete everything stored for this session.
+        </p>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <button
+            type="button"
+            onClick={handleExport}
+            className="min-h-12 cursor-pointer border border-rule bg-paper px-4 text-[15px] font-medium text-ink"
+          >
             Export My Data
           </button>
-          {!confirmDelete ? (
-            <button type="button" className="btn" onClick={() => setConfirmDelete(true)}>
+          {!confirmDelete && (
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="min-h-12 cursor-pointer border-0 bg-transparent px-2 text-[15px] font-medium text-ink underline"
+            >
               Delete My Data
             </button>
-          ) : (
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-              <span>Confirm permanent deletion?</span>
-              <button type="button" className="btn btn-primary" onClick={handleDeleteConfirmed}>
-                Confirm Delete
-              </button>
-              <button type="button" className="btn" onClick={() => setConfirmDelete(false)}>
-                Cancel
-              </button>
-            </div>
           )}
         </div>
 
+        {confirmDelete && (
+          <div className="mt-4 border-t border-b border-rule py-3">
+            <p className="mt-0 mb-3 text-[15px] font-medium text-ink">
+              This will permanently remove your household profile, sensitivity flags, consent
+              records, cached air readings, and manual indoor readings from this device and the
+              server.
+            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                onClick={handleDeleteConfirmed}
+                className="min-h-12 cursor-pointer border-0 bg-teal px-5 text-[15px] font-bold text-teal-text"
+              >
+                Confirm Delete
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(false)}
+                className="min-h-12 cursor-pointer border-0 bg-transparent px-3 text-[15px] font-medium text-ink-2 underline"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
         {statusMsg && (
-          <p role="status" style={{ marginTop: '0.75rem', fontWeight: 600 }}>
+          <p role="status" className="mt-3 mb-0 font-bold text-ink">
             {statusMsg}
           </p>
         )}
         {exportedJson && (
-          <pre
-            style={{
-              marginTop: '0.75rem',
-              padding: '0.75rem',
-              background: 'var(--bg-subtle)',
-              borderRadius: '8px',
-              overflowX: 'auto',
-              fontSize: '0.82em',
-            }}
-          >
+          <pre className="mt-3 overflow-x-auto border border-rule bg-paper-2 p-3 text-[13px] text-ink">
             {exportedJson}
           </pre>
         )}

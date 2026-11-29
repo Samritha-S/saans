@@ -43,7 +43,7 @@ describe('Accessibility and Offline PWA', () => {
 
     const appRender = render(<App />);
     await screen.findByRole('status', { name: /AQI 348, Very Poor/i });
-    expect(appRender.container.querySelector('.skip-link')?.getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: /Skip to main content/i }).getAttribute('href')).toBe(
       '#main-content',
     );
     await expectNoAxeViolations(appRender.container);
@@ -74,10 +74,10 @@ describe('Accessibility and Offline PWA', () => {
     );
 
     render(<App />);
-    expect(await screen.findByText(/Offline mode — showing cached data from/i)).toBeTruthy();
+    expect(await screen.findByText(/You're offline\. Showing data from/i)).toBeTruthy();
 
     fireEvent(window, new Event('offline'));
-    fireEvent.click(screen.getByRole('button', { name: /^Chat$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Ask$/i }));
     expect(await screen.findByText(/Chat is unavailable while offline/i)).toBeTruthy();
     const sendBtn = screen.getByRole('button', { name: /^Send$/i }) as HTMLButtonElement;
     expect(sendBtn.disabled).toBe(true);
