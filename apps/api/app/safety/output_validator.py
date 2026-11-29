@@ -400,7 +400,7 @@ def validate_against_fixtures(
     context_numbers: Sequence[str],
     passage_ids: Sequence[str],
 ) -> ValidationResult:
-    """Convenience helper for fixture-based validation tests."""
+    """Validate a draft answer against fixture sequences for tests."""
     return validate_output(
         draft,
         valid_calc_ids=set(calc_ids),

@@ -100,7 +100,7 @@ async def refresh_anonymous_session(
 
 @router.post("/login")
 async def optional_login(_payload: LoginRequest) -> None:
-    """Optional login scaffold for alerts & cross-device sync (configured per environment)."""
+    """Reject optional login when provider is not configured in this environment."""
     raise HTTPException(
         status_code=501,
         detail="Optional login provider is not configured in this environment. Use anonymous mode.",

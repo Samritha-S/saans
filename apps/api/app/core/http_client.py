@@ -4,7 +4,7 @@ import contextlib
 
 import httpx
 
-_shared_client: httpx.AsyncClient | None = None
+_client_state: dict[str, httpx.AsyncClient | None] = {"client": None}
 
 
 def create_shared_http_client() -> httpx.AsyncClient:
@@ -17,10 +17,11 @@ def create_shared_http_client() -> httpx.AsyncClient:
 
 def get_shared_http_client() -> httpx.AsyncClient:
     """Return the shared httpx.AsyncClient, creating one if not yet initialized."""
-    global _shared_client
-    if _shared_client is None or _shared_client.is_closed:
-        _shared_client = create_shared_http_client()
-    return _shared_client
+    current = _client_state["client"]
+    if current is None or current.is_closed:
+        current = create_shared_http_client()
+        _client_state["client"] = current
+    return current
 
 
 async def init_shared_http_client() -> httpx.AsyncClient:
@@ -30,9 +31,8 @@ async def init_shared_http_client() -> httpx.AsyncClient:
 
 async def close_shared_http_client() -> None:
     """Close the shared httpx.AsyncClient cleanly on application shutdown."""
-    global _shared_client
-    client = _shared_client
-    _shared_client = None
+    client = _client_state["client"]
+    _client_state["client"] = None
     if client is not None and not client.is_closed:
         with contextlib.suppress(RuntimeError):
             await client.aclose()

@@ -219,6 +219,14 @@ class AirQualityService:
         await self._cache_forecast(cell_id, data)
         return data[:hours]
 
+    async def ingest_station_once(self, station: StationInfo) -> bool:
+        """Fetch and cache the latest reading for a single station; return True if ingested."""
+        reading = await self._fetch_station_with_fallback(station)
+        if reading is None:
+            return False
+        await self._cache_reading(reading)
+        return True
+
     async def _fetch_station_with_fallback(self, station: StationInfo) -> CanonicalReading | None:
         adapters: list[AirQualityAdapter] = (
             [self.primary, self.secondary]
@@ -331,9 +339,7 @@ class IngestionWorker:
         for station in self.service.stations:
             if not station.active:
                 continue
-            reading = await self.service._fetch_station_with_fallback(station)
-            if reading is not None:
-                await self.service._cache_reading(reading)
+            if await self.service.ingest_station_once(station):
                 ingested += 1
         return ingested
 

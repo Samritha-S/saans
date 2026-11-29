@@ -21,19 +21,18 @@ def chunk_text(text: str, *, max_chars: int = 900, overlap: int = 150) -> list[s
     for para in paragraphs:
         if len(current) + len(para) + 2 <= max_chars:
             current = f"{current}\n\n{para}".strip()
-        else:
-            if current:
-                chunks.append(current)
-                if overlap > 0 and len(current) > overlap:
-                    raw_tail = current[-overlap:]
-                    first_space = raw_tail.find(" ")
-                    tail = raw_tail[first_space + 1 :] if first_space != -1 else raw_tail
-                else:
-                    tail = ""
-                current = f"{tail}\n\n{para}".strip() if tail else para
+        elif current:
+            chunks.append(current)
+            if overlap > 0 and len(current) > overlap:
+                raw_tail = current[-overlap:]
+                first_space = raw_tail.find(" ")
+                tail = raw_tail[first_space + 1 :] if first_space != -1 else raw_tail
             else:
-                chunks.append(para[:max_chars])
-                current = para[max(0, max_chars - overlap) :]
+                tail = ""
+            current = f"{tail}\n\n{para}".strip() if tail else para
+        else:
+            chunks.append(para[:max_chars])
+            current = para[max(0, max_chars - overlap) :]
     if current:
         chunks.append(current)
     return chunks

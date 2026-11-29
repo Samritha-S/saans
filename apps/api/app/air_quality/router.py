@@ -133,7 +133,8 @@ def _resolve_coordinates(
 
 def _pair_avg_pm25(pair: tuple[ForecastHour, ForecastHour]) -> float:
     """Return average PM2.5 for a consecutive 2-hour forecast pair."""
-    assert pair[0].pm25_forecast is not None and pair[1].pm25_forecast is not None
+    assert pair[0].pm25_forecast is not None
+    assert pair[1].pm25_forecast is not None
     return round((pair[0].pm25_forecast + pair[1].pm25_forecast) / 2.0, 2)
 
 
