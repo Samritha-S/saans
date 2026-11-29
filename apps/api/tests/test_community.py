@@ -106,3 +106,56 @@ def test_community_create_rate_limited() -> None:
         json={"label": "Block 6", "city": "Delhi"},
     )
     assert limited.status_code == 429
+
+
+def test_community_join_brute_force_rate_limited_and_non_member_forbidden() -> None:
+    from app.auth.router import get_rate_limiter
+
+    get_community_store().reset()
+    get_rate_limiter().reset()
+    app = create_app()
+    client = TestClient(app)
+
+    owner_headers = _auth_headers(client)
+    outsider_headers = _auth_headers(client)
+    created = client.post(
+        "/v1/community/groups",
+        headers=owner_headers,
+        json={"label": "Lajpat Nagar II", "city": "Delhi"},
+    )
+    assert created.status_code == 201
+    code = created.json()["invite_code"]
+
+    # Non-member cannot toggle plan or challenge on a group they haven't joined
+    assert (
+        client.post(
+            f"/v1/community/groups/{code}/plan",
+            headers=outsider_headers,
+            json={"opted_in": True},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            f"/v1/community/groups/{code}/challenge",
+            headers=outsider_headers,
+            json={"opted_in": True},
+        ).status_code
+        == 403
+    )
+
+    # Brute-force guessing invite codes is capped at 10 attempts per minute
+    for i in range(10):
+        res = client.post(
+            "/v1/community/groups/join",
+            headers=outsider_headers,
+            json={"invite_code": f"BADCODE{i}"},
+        )
+        assert res.status_code == 404
+
+    blocked = client.post(
+        "/v1/community/groups/join",
+        headers=outsider_headers,
+        json={"invite_code": "BADCODE99"},
+    )
+    assert blocked.status_code == 429
