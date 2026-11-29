@@ -174,20 +174,30 @@ export function CommunityScreen({ city, onBack }: CommunityScreenProps) {
                 <dt className="text-ink-2">Households in group</dt>
                 <dd className="tabular-nums m-0 font-bold">{group.member_count}</dd>
               </div>
-              <div className="flex justify-between border-t border-rule pt-2">
-                <dt className="text-ink-2">Current {group.city} AQI</dt>
-                <dd className="tabular-nums m-0 font-bold">{group.avg_aqi ?? '—'}</dd>
-              </div>
-              <div className="flex justify-between border-t border-rule pt-2">
-                <dt className="text-ink-2">Following today&apos;s plan</dt>
-                <dd className="tabular-nums m-0 font-bold">{group.following_plan_count}</dd>
-              </div>
-              <div className="flex justify-between border-t border-rule pt-2">
-                <dt className="text-ink-2">{group.challenge_title}</dt>
-                <dd className="tabular-nums m-0 font-bold">
-                  {group.challenge_participants} joined
-                </dd>
-              </div>
+              {group.aggregates_hidden ? (
+                <p className="m-0 border-t border-rule pt-2 text-[15px] text-ink-2">
+                  Not enough members yet to show group totals.
+                </p>
+              ) : (
+                <>
+                  <div className="flex justify-between border-t border-rule pt-2">
+                    <dt className="text-ink-2">Current {group.city} AQI</dt>
+                    <dd className="tabular-nums m-0 font-bold">{group.avg_aqi ?? '—'}</dd>
+                  </div>
+                  <div className="flex justify-between border-t border-rule pt-2">
+                    <dt className="text-ink-2">Following today&apos;s plan</dt>
+                    <dd className="tabular-nums m-0 font-bold">
+                      {group.following_plan_count ?? 0}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between border-t border-rule pt-2">
+                    <dt className="text-ink-2">{group.challenge_title}</dt>
+                    <dd className="tabular-nums m-0 font-bold">
+                      {group.challenge_participants ?? 0} joined
+                    </dd>
+                  </div>
+                </>
+              )}
             </dl>
 
             <div className="grid gap-3">

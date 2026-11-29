@@ -290,10 +290,11 @@ export interface ApiCommunityGroup {
   label: string;
   city: string;
   member_count: number;
+  aggregates_hidden: boolean;
   avg_aqi: number | null;
-  following_plan_count: number;
+  following_plan_count: number | null;
   challenge_title: string;
-  challenge_participants: number;
+  challenge_participants: number | null;
   user_following_plan: boolean;
   user_joined_challenge: boolean;
 }

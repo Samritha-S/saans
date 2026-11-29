@@ -19,7 +19,7 @@ def test_community_group_create_join_aggregates_challenge_and_privacy() -> None:
     headers_b = _auth_headers(client)
     headers_c = _auth_headers(client)
 
-    # Create group
+    # Create group (1 member -> aggregates hidden below 5)
     created = client.post(
         "/v1/community/groups",
         headers=headers_a,
@@ -28,9 +28,11 @@ def test_community_group_create_join_aggregates_challenge_and_privacy() -> None:
     assert created.status_code == 201
     data = created.json()
     code = data["invite_code"]
+    assert len(code) == 8
     assert data["member_count"] == 1
-    assert data["following_plan_count"] == 0
-    assert data["challenge_participants"] == 0
+    assert data["aggregates_hidden"] is True
+    assert data["following_plan_count"] is None
+    assert data["challenge_participants"] is None
     # Aggregate-only: no names, photos, or member IDs exposed
     assert "members" not in data
     assert "names" not in data
@@ -38,14 +40,26 @@ def test_community_group_create_join_aggregates_challenge_and_privacy() -> None:
     # Non-member C cannot read group without joining
     assert client.get(f"/v1/community/groups/{code}", headers=headers_c).status_code == 403
 
-    # User B joins with invite code and opts into plan + No-burn week challenge
-    joined = client.post(
+    # Users B, C, D join (4 members -> still hidden)
+    for h in (headers_b, headers_c, _auth_headers(client)):
+        j = client.post(
+            "/v1/community/groups/join",
+            headers=h,
+            json={"invite_code": code.lower()},
+        )
+        assert j.status_code == 200
+        assert j.json()["aggregates_hidden"] is True
+
+    # 5th member joins -> aggregates become visible
+    headers_e = _auth_headers(client)
+    joined5 = client.post(
         "/v1/community/groups/join",
-        headers=headers_b,
+        headers=headers_e,
         json={"invite_code": code.lower()},
     )
-    assert joined.status_code == 200
-    assert joined.json()["member_count"] == 2
+    assert joined5.status_code == 200
+    assert joined5.json()["member_count"] == 5
+    assert joined5.json()["aggregates_hidden"] is False
 
     plan_opt = client.post(
         f"/v1/community/groups/{code}/plan",
@@ -63,13 +77,14 @@ def test_community_group_create_join_aggregates_challenge_and_privacy() -> None:
     assert chal_opt.status_code == 200
     assert chal_opt.json()["challenge_participants"] == 1
 
-    # Deleting User B's profile removes them from community aggregates
+    # Deleting User B's profile drops count to 4 -> aggregates hidden again
     assert client.delete("/v1/profile", headers=headers_b).status_code == 200
     after_del = client.get(f"/v1/community/groups/{code}", headers=headers_a)
     assert after_del.status_code == 200
-    assert after_del.json()["member_count"] == 1
-    assert after_del.json()["following_plan_count"] == 0
-    assert after_del.json()["challenge_participants"] == 0
+    assert after_del.json()["member_count"] == 4
+    assert after_del.json()["aggregates_hidden"] is True
+    assert after_del.json()["following_plan_count"] is None
+    assert after_del.json()["challenge_participants"] is None
 
 
 def test_community_create_rate_limited() -> None:

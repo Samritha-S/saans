@@ -20,6 +20,8 @@ from app.core.rate_limit import RateLimiter
 router = APIRouter(prefix="/v1/community", tags=["community"])
 
 _CODE_ALPHABET = string.ascii_uppercase + string.digits
+INVITE_CODE_LENGTH = 8
+MIN_AGGREGATE_MEMBERS = 5
 CHALLENGE_TITLE = "No-burn week (zero leaf or waste burning)"
 
 
@@ -43,7 +45,7 @@ class InMemoryCommunityStore:
 
     def _new_code(self) -> str:
         for _ in range(20):
-            code = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(6))
+            code = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(INVITE_CODE_LENGTH))
             if code not in self._groups:
                 return code
         raise RuntimeError("Could not allocate invite code.")
@@ -111,10 +113,11 @@ class CommunityGroupAggregateOut(BaseModel):
     label: str
     city: str
     member_count: int
-    avg_aqi: int | None
-    following_plan_count: int
+    aggregates_hidden: bool = False
+    avg_aqi: int | None = None
+    following_plan_count: int | None = None
     challenge_title: str
-    challenge_participants: int
+    challenge_participants: int | None = None
     user_following_plan: bool
     user_joined_challenge: bool
 
@@ -125,6 +128,22 @@ async def _to_aggregate(
     user_id: str,
     air_service: AirQualityService,
 ) -> CommunityGroupAggregateOut:
+    member_count = len(group.members)
+    if member_count < MIN_AGGREGATE_MEMBERS:
+        return CommunityGroupAggregateOut(
+            invite_code=group.invite_code,
+            label=group.label,
+            city=group.city,
+            member_count=member_count,
+            aggregates_hidden=True,
+            avg_aqi=None,
+            following_plan_count=None,
+            challenge_title=CHALLENGE_TITLE,
+            challenge_participants=None,
+            user_following_plan=user_id in group.following_plan,
+            user_joined_challenge=user_id in group.challenge_joined,
+        )
+
     avg_aqi: int | None = 220 if group.city.lower() != "salem" else 75
     geo = lookup_location(group.city)
     if geo is not None:
@@ -139,7 +158,8 @@ async def _to_aggregate(
         invite_code=group.invite_code,
         label=group.label,
         city=group.city,
-        member_count=len(group.members),
+        member_count=member_count,
+        aggregates_hidden=False,
         avg_aqi=avg_aqi,
         following_plan_count=len(group.following_plan),
         challenge_title=CHALLENGE_TITLE,

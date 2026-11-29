@@ -23,14 +23,15 @@ describe('CommunityScreen', () => {
         if (url.endsWith('/v1/community/groups')) {
           return new Response(
             JSON.stringify({
-              invite_code: 'AB12CD',
+              invite_code: 'AB12CD34',
               label: 'Mayur Vihar',
               city: 'Delhi',
               member_count: 1,
-              avg_aqi: 290,
-              following_plan_count: 0,
+              aggregates_hidden: true,
+              avg_aqi: null,
+              following_plan_count: null,
               challenge_title: 'No-burn week (zero leaf or waste burning)',
-              challenge_participants: 0,
+              challenge_participants: null,
               user_following_plan: false,
               user_joined_challenge: false,
             }),
@@ -40,10 +41,11 @@ describe('CommunityScreen', () => {
         if (url.includes('/challenge')) {
           return new Response(
             JSON.stringify({
-              invite_code: 'AB12CD',
+              invite_code: 'AB12CD34',
               label: 'Mayur Vihar',
               city: 'Delhi',
-              member_count: 1,
+              member_count: 5,
+              aggregates_hidden: false,
               avg_aqi: 290,
               following_plan_count: 0,
               challenge_title: 'No-burn week (zero leaf or waste burning)',
@@ -66,8 +68,8 @@ describe('CommunityScreen', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Create group/i }));
 
-    expect(await screen.findByText(/Invite code: AB12CD/i)).toBeTruthy();
-    expect(screen.getByText(/Households in group/i)).toBeTruthy();
+    expect(await screen.findByText(/Invite code: AB12CD34/i)).toBeTruthy();
+    expect(screen.getByText(/Not enough members yet to show group totals\./i)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('checkbox', { name: /No-burn week/i }));
     expect(await screen.findByText(/1 joined/i)).toBeTruthy();
