@@ -48,9 +48,9 @@ class ChatRequest(BaseModel):
     """Request body for POST /v1/chat."""
 
     message: str = Field(min_length=1, max_length=2000)
-    city: str = "Delhi"
-    language: str = "en"
-    session_id: str | None = None
+    city: str = Field(default="Delhi", min_length=1, max_length=100)
+    language: str = Field(default="en", min_length=2, max_length=10)
+    session_id: str | None = Field(default=None, max_length=120)
 
 
 @lru_cache
