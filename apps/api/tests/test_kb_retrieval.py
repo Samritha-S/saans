@@ -148,7 +148,9 @@ def test_kb_retrieval_52_question_evaluation() -> None:
             if any(r.chunk.document_id == expected_doc for r in results):
                 covered_hits += 1
 
-    assert covered_hits >= 40, f"Expected >= 40/44 covered hits, got {covered_hits}/{covered_total}"
+    assert (
+        covered_hits == covered_total
+    ), f"Expected 44/44 covered hits, got {covered_hits}/{covered_total}"
     assert empty_correct == empty_total, f"Out-of-scope false hits: {empty_total - empty_correct}"
 
 

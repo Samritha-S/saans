@@ -52,13 +52,16 @@ _STOPWORDS = frozenset(
 
 
 def _normalize_token(tok: str) -> str:
+    if tok == "worldwide":
+        return "world"
     if len(tok) > 3 and tok.endswith("s") and not tok.endswith(("ss", "us")):
         return tok[:-1]
     return tok
 
 
 def _content_tokens(text: str) -> set[str]:
-    normalized = text.lower().replace("pm2.5", "pm25").replace("pm 2.5", "pm25")
+    preserved = re.sub(r"\bWHO\b", "whoorg", text)
+    normalized = preserved.lower().replace("pm2.5", "pm25").replace("pm 2.5", "pm25")
     return {
         _normalize_token(t)
         for t in _WORD_RE.findall(normalized)
@@ -99,7 +102,7 @@ class HybridRetriever:
         kw_scores: dict[str, float] = {}
         kw_hits: dict[str, int] = {}
         for ch in approved:
-            c_tokens = _content_tokens(f"{ch.title} {ch.text}")
+            c_tokens = _content_tokens(f"{ch.source} {ch.title} {ch.text}")
             overlap = q_tokens & c_tokens
             if overlap:
                 kw_hits[ch.id] = len(overlap)
