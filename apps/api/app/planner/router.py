@@ -2,6 +2,7 @@ import asyncio
 from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Annotated
+from uuid import UUID
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -11,6 +12,7 @@ from app.air_quality.geocoding import lookup_location
 from app.air_quality.ingestion import AirQualityService
 from app.air_quality.router import compute_best_worst_windows, get_air_quality_service
 from app.assistant.llm_adapter import FakeLLMAdapter, LLMMessage, LLMResponse
+from app.auth.jwt import get_current_user_id
 from app.calculator.formulas import CalcResultStore, get_calc_store
 from app.planner.repository import (
     ActionStatus,
@@ -103,6 +105,7 @@ def _hydrate_action(action: StoredPlanAction, store: CalcResultStore) -> PlanAct
 
 @router.get("/today", response_model=DailyPlanOut)
 async def get_today_plan(
+    user_id: Annotated[UUID, Depends(get_current_user_id)],
     air_service: Annotated[AirQualityService, Depends(get_air_quality_service)],
     repo: Annotated[PlanRepository, Depends(get_shared_plan_repo)],
     store: Annotated[CalcResultStore, Depends(get_calc_store)],
@@ -118,7 +121,7 @@ async def get_today_plan(
     """Return today's personalized daily plan from the deterministic rule engine."""
     today = datetime.now(UTC).date()
     user_key = (
-        f"anon:{sensitivity_level}:{has_child}:{has_elderly}:"
+        f"user:{user_id}:{sensitivity_level}:{has_child}:{has_elderly}:"
         f"{has_purifier}:{commute_mode}:{cooking_fuel}:{budget_band}"
     )
 
@@ -210,10 +213,14 @@ async def get_today_plan(
 async def update_plan_action_status(
     action_id: str,
     payload: UpdateActionStatusIn,
+    user_id: Annotated[UUID, Depends(get_current_user_id)],
     repo: Annotated[PlanRepository, Depends(get_shared_plan_repo)],
     store: Annotated[CalcResultStore, Depends(get_calc_store)],
 ) -> PlanActionOut:
-    """Mark a plan action as done, skipped, or pending."""
+    """Mark a plan action as done, skipped, or pending (enforces owner)."""
+    owner = repo.get_action_owner(action_id)
+    if owner is not None and not owner.startswith(f"user:{user_id}:"):
+        raise HTTPException(status_code=403, detail="Not authorized to modify this plan action.")
     updated = repo.update_action_status(action_id, payload.status)
     if updated is None:
         raise HTTPException(status_code=404, detail=f"Plan action '{action_id}' not found.")

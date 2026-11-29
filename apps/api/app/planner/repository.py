@@ -35,6 +35,7 @@ class PlanRepository(Protocol):
     def update_action_status(
         self, action_id: str, status: ActionStatus
     ) -> StoredPlanAction | None: ...
+    def get_action_owner(self, action_id: str) -> str | None: ...
 
 
 class InMemoryPlanRepository:
@@ -43,6 +44,7 @@ class InMemoryPlanRepository:
     def __init__(self) -> None:
         self._plans: dict[tuple[str, date, str], StoredPlan] = {}
         self._actions_by_id: dict[str, StoredPlanAction] = {}
+        self._action_owner: dict[str, str] = {}
 
     def get_plan(self, user_key: str, plan_date: date, city: str) -> StoredPlan | None:
         return self._plans.get((user_key, plan_date, city.lower()))
@@ -51,7 +53,11 @@ class InMemoryPlanRepository:
         self._plans[(plan.user_key, plan.plan_date, plan.city.lower())] = plan
         for a in plan.actions:
             self._actions_by_id[a.id] = a
+            self._action_owner[a.id] = plan.user_key
         return plan
+
+    def get_action_owner(self, action_id: str) -> str | None:
+        return self._action_owner.get(action_id)
 
     def update_action_status(self, action_id: str, status: ActionStatus) -> StoredPlanAction | None:
         action = self._actions_by_id.get(action_id)

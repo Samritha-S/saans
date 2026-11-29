@@ -155,10 +155,20 @@ def test_instant_unsubscribe_and_morning_briefing_endpoints() -> None:
     app = create_app()
     client = TestClient(app)
 
+    # Unauthenticated request is rejected
+    assert client.get("/v1/alerts/history").status_code == 401
+
+    auth_a = client.post("/v1/auth/anonymous").json()
+    auth_b = client.post("/v1/auth/anonymous").json()
+    uid_a = auth_a["user_id"]
+    headers_a = {"Authorization": f"Bearer {auth_a['access_token']}"}
+    headers_b = {"Authorization": f"Bearer {auth_b['access_token']}"}
+
     sub_res = client.post(
         "/v1/alerts/push/subscribe",
+        headers=headers_a,
         json={
-            "user_id": "u_api",
+            "user_id": uid_a,
             "endpoint": "https://push.example/api1",
             "city": "Delhi",
             "sensitivity_level": "sensitive",
@@ -167,10 +177,24 @@ def test_instant_unsubscribe_and_morning_briefing_endpoints() -> None:
     assert sub_res.status_code == 200
     assert sub_res.json()["subscribed"] is True
 
+    # User B cannot subscribe/read/unsubscribe on behalf of User A
+    assert (
+        client.get(f"/v1/alerts/history?user_id={uid_a}", headers=headers_b).status_code == 403
+    )
+    assert (
+        client.post(
+            "/v1/alerts/push/unsubscribe",
+            headers=headers_b,
+            json={"user_id": uid_a, "endpoint": "https://push.example/api1"},
+        ).status_code
+        == 403
+    )
+
     brief_res = client.post(
         "/v1/alerts/briefing",
+        headers=headers_a,
         json={
-            "user_id": "u_api",
+            "user_id": uid_a,
             "city": "Delhi",
             "aqi": 310,
             "category": "Very Poor",
@@ -185,14 +209,16 @@ def test_instant_unsubscribe_and_morning_briefing_endpoints() -> None:
     # Instant unsubscribe stops further alerts immediately
     unsub_res = client.post(
         "/v1/alerts/push/unsubscribe",
-        json={"user_id": "u_api", "endpoint": "https://push.example/api1"},
+        headers=headers_a,
+        json={"user_id": uid_a, "endpoint": "https://push.example/api1"},
     )
     assert unsub_res.json()["unsubscribed"] is True
 
     eval_after = client.post(
         "/v1/alerts/evaluate",
+        headers=headers_a,
         json={
-            "user_id": "u_api",
+            "user_id": uid_a,
             "city": "Delhi",
             "aqi": 400,
             "category": "Severe",

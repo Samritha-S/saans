@@ -1,10 +1,12 @@
 from datetime import datetime
 from typing import Annotated, Any
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.alerts.service import AlertScheduler, InMemoryAlertStore, get_alert_store
+from app.auth.jwt import get_current_user_id
 
 router = APIRouter(prefix="/v1/alerts", tags=["alerts"])
 
@@ -51,14 +53,24 @@ class MorningBriefingRequest(BaseModel):
     now: datetime | None = None
 
 
+def _resolve_alert_owner(requested_user_id: str, current_user_id: UUID) -> str:
+    """Enforce per-user JWT ownership on alert endpoints."""
+    uid = str(current_user_id)
+    if requested_user_id not in ("anonymous", uid):
+        raise HTTPException(status_code=403, detail="Cannot access another user's alerts.")
+    return uid
+
+
 @router.post("/push/subscribe")
 async def subscribe_push(
     payload: PushSubscribeRequest,
+    current_user_id: Annotated[UUID, Depends(get_current_user_id)],
     store: Annotated[InMemoryAlertStore, Depends(get_alert_store)],
 ) -> dict[str, Any]:
     """Register an in-memory Web Push subscription."""
+    owner = _resolve_alert_owner(payload.user_id, current_user_id)
     sub = store.subscribe(
-        user_id=payload.user_id,
+        user_id=owner,
         endpoint=payload.endpoint,
         p256dh=payload.p256dh,
         auth=payload.auth,
@@ -75,22 +87,26 @@ async def subscribe_push(
 @router.delete("/push/unsubscribe")
 async def unsubscribe_push(
     payload: PushUnsubscribeRequest,
+    current_user_id: Annotated[UUID, Depends(get_current_user_id)],
     store: Annotated[InMemoryAlertStore, Depends(get_alert_store)],
 ) -> dict[str, bool]:
     """Instantly unsubscribe an endpoint from further push alerts."""
-    removed = store.unsubscribe(user_id=payload.user_id, endpoint=payload.endpoint)
+    owner = _resolve_alert_owner(payload.user_id, current_user_id)
+    removed = store.unsubscribe(user_id=owner, endpoint=payload.endpoint)
     return {"unsubscribed": removed}
 
 
 @router.post("/evaluate")
 async def evaluate_alerts(
     payload: EvaluateAlertRequest,
+    current_user_id: Annotated[UUID, Depends(get_current_user_id)],
     store: Annotated[InMemoryAlertStore, Depends(get_alert_store)],
 ) -> dict[str, Any]:
     """Run deterministic alert scheduler for threshold notifications."""
+    owner = _resolve_alert_owner(payload.user_id, current_user_id)
     scheduler = AlertScheduler(store)
     sent = scheduler.evaluate_threshold_alert(
-        user_id=payload.user_id,
+        user_id=owner,
         city=payload.city,
         aqi=payload.aqi,
         category=payload.category,
@@ -105,12 +121,14 @@ async def evaluate_alerts(
 @router.post("/briefing")
 async def trigger_morning_briefing(
     payload: MorningBriefingRequest,
+    current_user_id: Annotated[UUID, Depends(get_current_user_id)],
     store: Annotated[InMemoryAlertStore, Depends(get_alert_store)],
 ) -> dict[str, Any]:
     """Send deterministic template morning briefing."""
+    owner = _resolve_alert_owner(payload.user_id, current_user_id)
     scheduler = AlertScheduler(store)
     sent = scheduler.send_morning_briefing(
-        user_id=payload.user_id,
+        user_id=owner,
         city=payload.city,
         aqi=payload.aqi,
         category=payload.category,
@@ -125,11 +143,13 @@ async def trigger_morning_briefing(
 
 @router.get("/history")
 async def get_alert_history(
+    current_user_id: Annotated[UUID, Depends(get_current_user_id)],
     store: Annotated[InMemoryAlertStore, Depends(get_alert_store)],
     user_id: str = Query(default="anonymous"),
 ) -> dict[str, Any]:
     """Return sent template alerts for a user."""
-    items = [m for m in store.history if m.user_id == user_id]
+    owner = _resolve_alert_owner(user_id, current_user_id)
+    items = [m for m in store.history if m.user_id == owner]
     return {
         "alerts": [
             {

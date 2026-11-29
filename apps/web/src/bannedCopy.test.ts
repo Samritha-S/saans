@@ -30,6 +30,12 @@ describe('Banned copy and global formatting checks', () => {
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
+        if (url.includes('/v1/auth/anonymous')) {
+          return new Response(
+            JSON.stringify({ user_id: 'u_test', device_secret: 'sec', access_token: 'tok' }),
+            { status: 201 },
+          );
+        }
         if (url.includes('/v1/air/current')) {
           return new Response(JSON.stringify(FIXTURE_AIR.Salem), { status: 200 });
         }

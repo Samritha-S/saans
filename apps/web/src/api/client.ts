@@ -191,7 +191,7 @@ export async function fetchTodayPlan(params: {
     cooking_fuel: params.cookingFuel ?? 'lpg',
     budget_band: params.budgetBand ?? 'low',
   });
-  const res = await fetch(`${API_BASE}/v1/plan/today?${qs.toString()}`);
+  const res = await authFetch(`/v1/plan/today?${qs.toString()}`);
   if (!res.ok) throw new Error(`Plan failed (${res.status})`);
   return (await res.json()) as ApiDailyPlan;
 }
@@ -200,9 +200,8 @@ export async function updatePlanActionStatus(
   actionId: string,
   status: 'pending' | 'done' | 'skipped',
 ): Promise<ApiPlanAction> {
-  const res = await fetch(`${API_BASE}/v1/plan/actions/${encodeURIComponent(actionId)}`, {
+  const res = await authFetch(`/v1/plan/actions/${encodeURIComponent(actionId)}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ status }),
   });
   if (!res.ok) throw new Error(`Action update failed (${res.status})`);
