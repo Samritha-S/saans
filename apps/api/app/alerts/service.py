@@ -102,6 +102,12 @@ class InMemoryAlertStore:
     def get_active_subscriptions(self, user_id: str) -> list[PushSubscription]:
         return [s for s in self.subscriptions.values() if s.user_id == user_id and s.active]
 
+    def delete_user_data(self, user_id: str) -> None:
+        """Remove all push subscriptions and alert history for a user."""
+        for key in [k for k in self.subscriptions if k[0] == user_id]:
+            self.subscriptions.pop(key, None)
+        self.history = [m for m in self.history if m.user_id != user_id]
+
     def reset(self) -> None:
         self.subscriptions.clear()
         self.history.clear()

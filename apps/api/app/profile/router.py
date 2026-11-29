@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends
 
+from app.alerts.service import get_alert_store
 from app.auth.jwt import get_current_user_id
 from app.auth.router import get_profile_service, get_rate_limiter
 from app.core.rate_limit import RateLimiter
@@ -77,4 +78,5 @@ async def delete_profile(
 ) -> DeleteProfileOut:
     """Permanently delete user and all cascading profile/consent/location rows."""
     await limiter.check(f"profile_delete:{user_id}", limit=5, window_seconds=60)
+    get_alert_store().delete_user_data(str(user_id))
     return await service.delete_profile(user_id)

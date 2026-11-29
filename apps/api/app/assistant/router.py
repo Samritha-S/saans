@@ -3,7 +3,7 @@ from collections.abc import AsyncIterator
 from functools import lru_cache
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -19,6 +19,7 @@ from app.assistant.llm_adapter import (
     TokenBudgetTracker,
 )
 from app.assistant.prompts import PROMPT_VERSION, load_prompt, render_answer_with_calcs
+from app.auth.router import get_rate_limiter
 from app.calculator.constants import load_constants
 from app.calculator.formulas import (
     CalcResultStore,
@@ -27,6 +28,7 @@ from app.calculator.formulas import (
 )
 from app.calculator.models import MicroenvironmentSegment
 from app.core.config import get_settings
+from app.core.rate_limit import RateLimiter
 from app.kb.ingest import load_approved_kb_from_disk
 from app.kb.retrieval import HybridRetriever
 from app.kb.stores import FakeEmbedder, InMemoryDocumentStore, InMemoryVectorStore
@@ -115,17 +117,21 @@ def _clean_kb_snippet(text: str) -> str:
 
 @router.post("")
 async def chat_stream(
+    request: Request,
     payload: ChatRequest,
     retriever: Annotated[HybridRetriever, Depends(get_kb_retriever)],
     llm: Annotated[FakeLLMAdapter | GeminiLLMAdapter, Depends(get_chat_llm_adapter)],
     calc_store: Annotated[CalcResultStore, Depends(get_calc_store)],
     budget_tracker: Annotated[TokenBudgetTracker, Depends(get_token_budget_tracker)],
     air_service: Annotated[AirQualityService, Depends(get_air_quality_service)],
+    limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
 ) -> StreamingResponse:
     """Grounded chat pipeline (SSE): safety -> retrieval -> LLM -> validator -> citations/impact."""
     constants_version = load_constants().version
     is_demo = isinstance(llm, FakeLLMAdapter)
     user_key = payload.session_id or "anonymous"
+    client_ip = request.client.host if request.client else "unknown"
+    await limiter.check(f"chat:{client_ip}:{user_key}", limit=30, window_seconds=60)
 
     async def event_stream() -> AsyncIterator[str]:
         # 1. Safety check BEFORE retrieval and BEFORE LLM
