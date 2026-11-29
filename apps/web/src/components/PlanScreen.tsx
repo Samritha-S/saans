@@ -92,9 +92,22 @@ export function PlanScreen({
 
   const pins: Record<number, string> = {};
   if (ribbonHours.length > 0) {
+    const slotToIdx = (slot: string, fallbackIdx: number): number => {
+      const s = slot.toLowerCase();
+      if (s.includes('morning') || s.includes('07:30')) return Math.min(ribbonHours.length - 1, 8);
+      if (s.includes('commute')) return Math.min(ribbonHours.length - 1, 9);
+      if (s.includes('daytime')) return Math.min(ribbonHours.length - 1, 12);
+      if (s.includes('cooking')) return Math.min(ribbonHours.length - 1, 13);
+      if (s.includes('peak')) return Math.min(ribbonHours.length - 1, 18);
+      if (s.includes('evening')) return Math.min(ribbonHours.length - 1, 19);
+      return Math.min(ribbonHours.length - 1, fallbackIdx);
+    };
     plan.actions.slice(0, 8).forEach((action, idx) => {
-      const hourIdx = Math.min(ribbonHours.length - 1, idx * 3);
-      pins[hourIdx] = cleanCopy(action.title);
+      let targetIdx = slotToIdx(action.time_slot, (idx + 1) * 2);
+      while (pins[targetIdx] && targetIdx < ribbonHours.length - 1) {
+        targetIdx += 1;
+      }
+      pins[targetIdx] = cleanCopy(action.title);
     });
   }
 

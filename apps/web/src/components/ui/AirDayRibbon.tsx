@@ -88,15 +88,13 @@ export const AirDayRibbon = memo(function AirDayRibbon({
         </div>
       )}
 
-      <div className={compact ? 'overflow-hidden' : 'overflow-x-auto pb-1'}>
+      <div className="overflow-hidden">
         <div
           role="group"
           aria-label={`${title || 'Air quality'} hourly air quality blocks`}
           className="grid gap-[2px]"
           style={{
-            gridTemplateColumns: compact
-              ? `repeat(${slice.length}, minmax(0, 1fr))`
-              : `repeat(${slice.length}, minmax(24px, 1fr))`,
+            gridTemplateColumns: `repeat(${slice.length}, minmax(0, 1fr))`,
           }}
         >
           {slice.map((h, idx) => {
@@ -219,6 +217,13 @@ export const AirDayRibbon = memo(function AirDayRibbon({
               Fine particles (PM2.5):{' '}
               <strong className="tabular-nums">{Math.round(selectedHour.pm25)} µg/m³</strong>
             </div>
+            <p className="m-0 text-[15px] text-ink-2">
+              {selectedAqi <= 100
+                ? 'Good time for outdoor errands and airing out rooms.'
+                : selectedAqi <= 200
+                  ? 'Okay for short trips; sensitive groups should take care.'
+                  : 'Keep outdoor time brief and wear a snug N95 mask.'}
+            </p>
             {selectedHour.label && <div>Action: {selectedHour.label}</div>}
           </div>
         )}

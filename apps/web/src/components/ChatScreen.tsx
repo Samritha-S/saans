@@ -291,7 +291,7 @@ export function ChatScreen({ city, isOffline = false }: ChatScreenProps) {
         </p>
       )}
 
-      <div aria-live="polite" className="my-4 flex flex-1 flex-col gap-5">
+      <div aria-live="polite" className="my-4 flex flex-1 flex-col gap-5 pb-20 md:pb-4">
         {messages.length === 0 && (
           <div className="grid gap-3 border-t border-rule pt-4">
             <p className="m-0 text-ink-2">
@@ -381,7 +381,7 @@ export function ChatScreen({ city, isOffline = false }: ChatScreenProps) {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={
-            isOffline ? 'Chat disabled while offline' : 'Ask about PM2.5, air purifiers, or masks…'
+            isOffline ? 'Chat disabled while offline' : 'Ask about PM2.5 or air cleaners…'
           }
           disabled={sending || isOffline}
           className="min-h-12 flex-1 rounded-sm border border-rule bg-paper px-3 text-[16px] text-ink"
