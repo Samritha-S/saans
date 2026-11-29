@@ -1,3 +1,5 @@
+"""Declarative base class for SQLAlchemy ORM models."""
+
 from sqlalchemy.orm import DeclarativeBase
 
 

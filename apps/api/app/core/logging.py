@@ -1,3 +1,5 @@
+"""Structured JSON logging configuration using structlog and request_id contextvars."""
+
 import logging
 import sys
 from contextvars import ContextVar

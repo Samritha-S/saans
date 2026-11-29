@@ -1,3 +1,5 @@
+"""FastAPI application entrypoint, router registration, lifespan, and security headers."""
+
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -38,6 +40,7 @@ class HealthResponse(BaseModel):
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Validate security config and manage shared httpx.AsyncClient lifecycle."""
     cfg = get_settings()
     validate_security_config(cfg)
     active_sources = ["open-meteo-modeled"]
@@ -53,6 +56,64 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await close_shared_http_client()
 
 
+async def _request_context_middleware(
+    request: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+) -> Response:
+    """Attach X-Request-ID, structured request timing logs, and security headers."""
+    req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    token = request_id_ctx.set(req_id)
+    start = time.perf_counter()
+    try:
+        response = await call_next(request)
+    finally:
+        duration_ms = round((time.perf_counter() - start) * 1000, 2)
+        logger.info(
+            "http_request",
+            method=request.method,
+            path=request.url.path,
+            duration_ms=duration_ms,
+        )
+        request_id_ctx.reset(token)
+    response.headers["X-Request-ID"] = req_id
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+    )
+    return response
+
+
+def _include_routers(app: FastAPI) -> None:
+    """Mount all domain API routers onto the FastAPI app."""
+    for r in (
+        air_quality_router,
+        auth_router,
+        consents_router,
+        profile_router,
+        impact_router,
+        summary_router,
+        plan_router,
+        chat_router,
+        alerts_router,
+        community_router,
+        demo_router,
+    ):
+        app.include_router(r)
+
+
+async def _health_check() -> HealthResponse:
+    """Return service health and active environment."""
+    return HealthResponse(
+        status="ok",
+        service=settings.app_name,
+        version=settings.app_version,
+        environment=settings.app_env,
+    )
+
+
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     app = FastAPI(
@@ -62,69 +123,17 @@ def create_app() -> FastAPI:
         redoc_url=None,
         lifespan=_lifespan,
     )
-
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[
-            o.strip() for o in settings.cors_origins.split(",") if o.strip()
-        ],
+        allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
     )
     register_exception_handlers(app)
-    app.include_router(air_quality_router)
-    app.include_router(auth_router)
-    app.include_router(consents_router)
-    app.include_router(profile_router)
-    app.include_router(impact_router)
-    app.include_router(summary_router)
-    app.include_router(plan_router)
-    app.include_router(chat_router)
-    app.include_router(alerts_router)
-    app.include_router(community_router)
-    app.include_router(demo_router)
-
-    @app.middleware("http")
-    async def request_context_middleware(
-        request: Request,
-        call_next: Callable[[Request], Awaitable[Response]],
-    ) -> Response:
-        req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
-        token = request_id_ctx.set(req_id)
-        start = time.perf_counter()
-        try:
-            response = await call_next(request)
-        finally:
-            duration_ms = round((time.perf_counter() - start) * 1000, 2)
-            logger.info(
-                "http_request",
-                method=request.method,
-                path=request.url.path,
-                duration_ms=duration_ms,
-            )
-            request_id_ctx.reset(token)
-        response.headers["X-Request-ID"] = req_id
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault(
-            "Referrer-Policy", "strict-origin-when-cross-origin"
-        )
-        response.headers.setdefault(
-            "Content-Security-Policy",
-            "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
-        )
-        return response
-
-    @app.get("/health", response_model=HealthResponse, tags=["system"])
-    async def health() -> HealthResponse:
-        return HealthResponse(
-            status="ok",
-            service=settings.app_name,
-            version=settings.app_version,
-            environment=settings.app_env,
-        )
-
+    _include_routers(app)
+    app.middleware("http")(_request_context_middleware)
+    app.get("/health", response_model=HealthResponse, tags=["system"])(_health_check)
     return app
 
 

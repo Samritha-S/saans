@@ -1,3 +1,5 @@
+"""Pydantic models for normalized air quality readings and hourly forecasts."""
+
 from datetime import datetime
 
 from pydantic import BaseModel, Field

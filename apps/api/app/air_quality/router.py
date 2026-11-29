@@ -1,15 +1,18 @@
+"""FastAPI routes for current AQI, 48-hour forecast, and offline geocoding."""
+
 from datetime import datetime
 from functools import lru_cache
 from typing import Annotated
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from app.air_quality.adapters.open_meteo import OpenMeteoAdapter
 from app.air_quality.adapters.openaq import OpenAQAdapter
 from app.air_quality.adapters.waqi import WaqiAdapter
 from app.air_quality.geocoding import lookup_location, make_cell_id, parse_cell_id
-from app.air_quality.ingestion import AirQualityService
+from app.air_quality.ingestion import AirQualityService, AirReadingResult
 from app.air_quality.schemas import ForecastHour
 from app.core.config import get_settings
 from app.core.http_client import get_shared_http_client
@@ -108,14 +111,13 @@ def _resolve_coordinates(
     city: str | None,
     pincode: str | None,
 ) -> tuple[float, float, str]:
+    """Resolve query parameters into (lat, lon, cell_id) or raise HTTPException."""
     if lat is not None and lon is not None:
         return lat, lon, make_cell_id(lat, lon)
     if cell is not None:
         parsed = parse_cell_id(cell)
         if parsed is None:
-            raise HTTPException(
-                status_code=400, detail="Invalid cell format. Expected 'lat_lon'."
-            )
+            raise HTTPException(status_code=400, detail="Invalid cell format. Expected 'lat_lon'.")
         return parsed[0], parsed[1], cell
     query = pincode or city
     if query:
@@ -127,6 +129,12 @@ def _resolve_coordinates(
         status_code=400,
         detail="Provide lat/lon, cell, city, or pincode.",
     )
+
+
+def _pair_avg_pm25(pair: tuple[ForecastHour, ForecastHour]) -> float:
+    """Return average PM2.5 for a consecutive 2-hour forecast pair."""
+    assert pair[0].pm25_forecast is not None and pair[1].pm25_forecast is not None
+    return round((pair[0].pm25_forecast + pair[1].pm25_forecast) / 2.0, 2)
 
 
 def compute_best_worst_windows(
@@ -141,22 +149,18 @@ def compute_best_worst_windows(
     if not valid_pairs:
         return None, None
 
-    def avg_pm(pair: tuple[ForecastHour, ForecastHour]) -> float:
-        assert pair[0].pm25_forecast is not None and pair[1].pm25_forecast is not None
-        return round((pair[0].pm25_forecast + pair[1].pm25_forecast) / 2.0, 2)
-
-    best_pair = min(valid_pairs, key=avg_pm)
-    worst_pair = max(valid_pairs, key=avg_pm)
+    best_pair = min(valid_pairs, key=_pair_avg_pm25)
+    worst_pair = max(valid_pairs, key=_pair_avg_pm25)
     return (
         WindowSummary(
             start=best_pair[0].forecast_for,
             end=best_pair[1].forecast_for,
-            avg_pm25=avg_pm(best_pair),
+            avg_pm25=_pair_avg_pm25(best_pair),
         ),
         WindowSummary(
             start=worst_pair[0].forecast_for,
             end=worst_pair[1].forecast_for,
-            avg_pm25=avg_pm(worst_pair),
+            avg_pm25=_pair_avg_pm25(worst_pair),
         ),
     )
 
@@ -169,6 +173,41 @@ def detect_stagnation(hours: list[ForecastHour]) -> bool:
         and h.wind_speed < STAGNATION_WIND_KMH
         and h.blh < STAGNATION_BLH_M
         for h in hours
+    )
+
+
+def _to_current_air_response(cell_id: str, result: AirReadingResult) -> CurrentAirResponse:
+    """Serialize AirReadingResult into CurrentAirResponse."""
+    r = result.reading
+    return CurrentAirResponse(
+        cell_id=cell_id,
+        aqi=r.aqi,
+        category=r.category,
+        dominant_pollutant=r.dominant_pollutant,
+        pollutants={
+            "pm25": r.pm25,
+            "pm10": r.pm10,
+            "no2": r.no2,
+            "so2": r.so2,
+            "co": r.co,
+            "o3": r.o3,
+        },
+        source=r.source,
+        station=StationMetadata(
+            id=result.station.id if result.station else None,
+            name=result.station.name if result.station else None,
+            city=result.station.city if result.station else None,
+            distance_km=result.distance_km,
+            representativeness=result.representativeness,
+        ),
+        observed_at=r.observed_at,
+        age_seconds=result.age_seconds,
+        stale=result.stale,
+        confidence=result.confidence,
+        is_modeled_fallback=result.is_modeled_fallback,
+        provisional=result.provisional,
+        averaging_note=result.averaging_note,
+        warning=result.warning,
     )
 
 
@@ -204,38 +243,7 @@ async def get_current_air(
         result = await service.get_current_air(r_lat, r_lon, cell_id)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-
-    r = result.reading
-    return CurrentAirResponse(
-        cell_id=cell_id,
-        aqi=r.aqi,
-        category=r.category,
-        dominant_pollutant=r.dominant_pollutant,
-        pollutants={
-            "pm25": r.pm25,
-            "pm10": r.pm10,
-            "no2": r.no2,
-            "so2": r.so2,
-            "co": r.co,
-            "o3": r.o3,
-        },
-        source=r.source,
-        station=StationMetadata(
-            id=result.station.id if result.station else None,
-            name=result.station.name if result.station else None,
-            city=result.station.city if result.station else None,
-            distance_km=result.distance_km,
-            representativeness=result.representativeness,
-        ),
-        observed_at=r.observed_at,
-        age_seconds=result.age_seconds,
-        stale=result.stale,
-        confidence=result.confidence,
-        is_modeled_fallback=result.is_modeled_fallback,
-        provisional=result.provisional,
-        averaging_note=result.averaging_note,
-        warning=result.warning,
-    )
+    return _to_current_air_response(cell_id, result)
 
 
 @router.get("/forecast", response_model=ForecastResponse)
@@ -252,10 +260,8 @@ async def get_forecast(
     r_lat, r_lon, cell_id = _resolve_coordinates(lat, lon, cell, city, pincode)
     try:
         forecast_hours = await service.get_forecast(r_lat, r_lon, cell_id, hours=hours)
-    except Exception as exc:  # noqa: BLE001
-        raise HTTPException(
-            status_code=503, detail="Forecast source unavailable."
-        ) from exc
+    except (httpx.HTTPError, RuntimeError, TimeoutError, ValueError, ValidationError) as exc:
+        raise HTTPException(status_code=503, detail="Forecast source unavailable.") from exc
 
     best_win, worst_win = compute_best_worst_windows(forecast_hours)
     stagnation = detect_stagnation(forecast_hours)

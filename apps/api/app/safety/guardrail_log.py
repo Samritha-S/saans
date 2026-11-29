@@ -1,3 +1,5 @@
+"""Anonymized guardrail event logger and live output-validator rejection rate tracker."""
+
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -7,6 +9,7 @@ from typing import Any
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
+MAX_CONTEXT_CHARS = 200
 
 
 @dataclass(frozen=True)
@@ -23,6 +26,7 @@ class GuardrailLogger:
     """Logs guardrail trigger types and anonymized context for review and metrics."""
 
     def __init__(self) -> None:
+        """Initialize empty guardrail event log and live answer counters."""
         self._entries: list[GuardrailLogEntry] = []
         self._counts: Counter[str] = Counter()
         self._live_total: int = 0
@@ -36,10 +40,11 @@ class GuardrailLogger:
         reason: str,
         anonymized_context: str,
     ) -> GuardrailLogEntry:
+        """Append and log an anonymized guardrail trigger event."""
         entry = GuardrailLogEntry(
             trigger_type=trigger_type,
             reason=reason,
-            anonymized_context=anonymized_context[:200],
+            anonymized_context=anonymized_context[:MAX_CONTEXT_CHARS],
         )
         self._entries.append(entry)
         self._counts[trigger_type] += 1
@@ -88,12 +93,15 @@ class GuardrailLogger:
         }
 
     def entries(self) -> list[GuardrailLogEntry]:
+        """Return a copy of all recorded guardrail log entries."""
         return list(self._entries)
 
     def metrics(self) -> dict[str, int]:
+        """Return a dictionary of trigger_type -> count."""
         return dict(self._counts)
 
     def reset(self) -> None:
+        """Clear all recorded guardrail events and live rejection counters."""
         self._entries.clear()
         self._counts.clear()
         self._live_total = 0

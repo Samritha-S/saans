@@ -1,3 +1,5 @@
+"""RFC 7807 Problem Details exception handlers for FastAPI."""
+
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
@@ -31,6 +33,7 @@ def _problem_response(
     error_type: str = "about:blank",
     errors: list[dict[str, Any]] | None = None,
 ) -> JSONResponse:
+    """Build an application/problem+json response with request_id."""
     problem = ProblemDetail(
         type=error_type,
         title=title,
@@ -47,51 +50,53 @@ def _problem_response(
     )
 
 
+async def _handle_http_exception(request: Request, exc: HTTPException) -> JSONResponse:
+    """Format FastAPI HTTPException as RFC 7807 Problem Details."""
+    return _problem_response(
+        status_code=exc.status_code,
+        title="HTTP Error",
+        detail=str(exc.detail),
+        request=request,
+        error_type=f"https://saans.local/errors/{exc.status_code}",
+    )
+
+
+async def _handle_validation_exception(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    """Format Pydantic RequestValidationError as RFC 7807 Problem Details."""
+    sanitized_errors = [
+        {
+            "loc": list(err.get("loc", ())),
+            "msg": err.get("msg", "Invalid input"),
+            "type": err.get("type", "value_error"),
+        }
+        for err in exc.errors()
+    ]
+    return _problem_response(
+        status_code=422,
+        title="Validation Error",
+        detail="Request validation failed.",
+        request=request,
+        error_type="https://saans.local/errors/validation",
+        errors=sanitized_errors,
+    )
+
+
+async def _handle_unhandled_exception(request: Request, exc: Exception) -> JSONResponse:
+    """Log and format unhandled exceptions as HTTP 500 Problem Details."""
+    logger.exception("unhandled_exception", error=str(exc))
+    return _problem_response(
+        status_code=500,
+        title="Internal Server Error",
+        detail="An unexpected error occurred.",
+        request=request,
+        error_type="https://saans.local/errors/internal",
+    )
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """Register RFC 7807 exception handlers on the FastAPI application."""
-
-    @app.exception_handler(HTTPException)
-    async def http_exception_handler(
-        request: Request, exc: HTTPException
-    ) -> JSONResponse:
-        return _problem_response(
-            status_code=exc.status_code,
-            title="HTTP Error",
-            detail=str(exc.detail),
-            request=request,
-            error_type=f"https://saans.local/errors/{exc.status_code}",
-        )
-
-    @app.exception_handler(RequestValidationError)
-    async def validation_exception_handler(
-        request: Request, exc: RequestValidationError
-    ) -> JSONResponse:
-        sanitized_errors = [
-            {
-                "loc": list(err.get("loc", ())),
-                "msg": err.get("msg", "Invalid input"),
-                "type": err.get("type", "value_error"),
-            }
-            for err in exc.errors()
-        ]
-        return _problem_response(
-            status_code=422,
-            title="Validation Error",
-            detail="Request validation failed.",
-            request=request,
-            error_type="https://saans.local/errors/validation",
-            errors=sanitized_errors,
-        )
-
-    @app.exception_handler(Exception)
-    async def unhandled_exception_handler(
-        request: Request, exc: Exception
-    ) -> JSONResponse:
-        logger.exception("unhandled_exception", error=str(exc))
-        return _problem_response(
-            status_code=500,
-            title="Internal Server Error",
-            detail="An unexpected error occurred.",
-            request=request,
-            error_type="https://saans.local/errors/internal",
-        )
+    app.add_exception_handler(HTTPException, _handle_http_exception)  # type: ignore[arg-type]
+    app.add_exception_handler(RequestValidationError, _handle_validation_exception)  # type: ignore[arg-type]
+    app.add_exception_handler(Exception, _handle_unhandled_exception)

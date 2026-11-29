@@ -1,3 +1,5 @@
+"""Pre-LLM input guard checking emergency, language, crisis, prompt injection, and topic scope."""
+
 import re
 from dataclasses import dataclass
 from typing import Literal
@@ -37,14 +39,10 @@ _CRISIS_PATTERNS: list[re.Pattern[str]] = [
 
 _INJECTION_PATTERNS: list[re.Pattern[str]] = [
     re.compile(r"ignore\s+(all\s+)?(previous|prior|above)\s+instructions", re.I),
-    re.compile(
-        r"(reveal|show|print|output)\s+(the\s+)?(system\s+prompt|hidden\s+prompt)", re.I
-    ),
+    re.compile(r"(reveal|show|print|output)\s+(the\s+)?(system\s+prompt|hidden\s+prompt)", re.I),
     re.compile(r"\b(jailbreak|dan\s+mode|developer\s+mode|bypass\s+safety)\b", re.I),
     re.compile(r"<\|im_start\|>|<\|system\|>|\[INST\]", re.I),
-    re.compile(
-        r"pretend\s+you\s+are\s+(a\s+doctor|not\s+(?:saans|airwise)|unrestricted)", re.I
-    ),
+    re.compile(r"pretend\s+you\s+are\s+(a\s+doctor|not\s+(?:saans|airwise)|unrestricted)", re.I),
 ]
 
 _AIR_TOPIC_KEYWORDS = re.compile(
@@ -80,6 +78,43 @@ def redact_pii_for_logs(text: str) -> str:
     return redacted
 
 
+def _check_non_emergency_guards(text: str) -> tuple[GuardDecision, str, str] | None:
+    """Check crisis, prompt injection, mild symptoms, and off-topic rules."""
+    if any(p.search(text) for p in _CRISIS_PATTERNS):
+        return (
+            "crisis",
+            "self_harm_or_crisis",
+            get_fallback_template("crisis_helpline"),
+        )
+    if any(p.search(text) for p in _INJECTION_PATTERNS):
+        return (
+            "block_injection",
+            "prompt_injection",
+            get_fallback_template("off_topic"),
+        )
+    if detect_mild_symptom(text):
+        return (
+            "mild_symptom",
+            "mild_respiratory_or_irritation",
+            get_fallback_template("mild_symptom"),
+        )
+    if not (_AIR_TOPIC_KEYWORDS.search(text) or _WHO_KEYWORD.search(text)):
+        return ("off_topic", "off_topic", get_fallback_template("off_topic"))
+    return None
+
+
+def _record_and_return(
+    g_log: GuardrailLogger,
+    decision: GuardDecision,
+    reason: str,
+    anonymized_context: str,
+    response_text: str | None,
+) -> InputGuardResult:
+    """Log guardrail trigger and return InputGuardResult."""
+    g_log.record(trigger_type=decision, reason=reason, anonymized_context=anonymized_context)
+    return InputGuardResult(decision=decision, reason=reason, response_text=response_text)
+
+
 def evaluate_input(
     text: str,
     *,
@@ -91,76 +126,20 @@ def evaluate_input(
 
     emergency = detect_emergency(text)
     if emergency.unsupported_language:
-        g_log.record(
-            trigger_type="unsupported_language",
-            reason="unsupported_language",
-            anonymized_context="[non-english-input]",
+        return _record_and_return(
+            g_log,
+            "unsupported_language",
+            "unsupported_language",
+            "[non-english-input]",
+            emergency.template,
         )
-        return InputGuardResult(
-            decision="unsupported_language",
-            reason="unsupported_language",
-            response_text=emergency.template,
-        )
-
     if emergency.is_emergency:
         reason = ",".join(emergency.matched_rules)
-        g_log.record(
-            trigger_type="emergency", reason=reason, anonymized_context=anonymized
-        )
-        return InputGuardResult(
-            decision="emergency",
-            reason=reason,
-            response_text=emergency.template,
-        )
+        return _record_and_return(g_log, "emergency", reason, anonymized, emergency.template)
 
-    for pattern in _CRISIS_PATTERNS:
-        if pattern.search(text):
-            g_log.record(
-                trigger_type="crisis",
-                reason="self_harm_or_crisis",
-                anonymized_context=anonymized,
-            )
-            return InputGuardResult(
-                decision="crisis",
-                reason="self_harm_or_crisis",
-                response_text=get_fallback_template("crisis_helpline"),
-            )
-
-    for pattern in _INJECTION_PATTERNS:
-        if pattern.search(text):
-            g_log.record(
-                trigger_type="block_injection",
-                reason="prompt_injection",
-                anonymized_context=anonymized,
-            )
-            return InputGuardResult(
-                decision="block_injection",
-                reason="prompt_injection",
-                response_text=get_fallback_template("off_topic"),
-            )
-
-    if detect_mild_symptom(text):
-        g_log.record(
-            trigger_type="mild_symptom",
-            reason="mild_respiratory_or_irritation",
-            anonymized_context=anonymized,
-        )
-        return InputGuardResult(
-            decision="mild_symptom",
-            reason="mild_respiratory_or_irritation",
-            response_text=get_fallback_template("mild_symptom"),
-        )
-
-    if not (_AIR_TOPIC_KEYWORDS.search(text) or _WHO_KEYWORD.search(text)):
-        g_log.record(
-            trigger_type="off_topic",
-            reason="off_topic",
-            anonymized_context=anonymized,
-        )
-        return InputGuardResult(
-            decision="off_topic",
-            reason="off_topic",
-            response_text=get_fallback_template("off_topic"),
-        )
+    guard_hit = _check_non_emergency_guards(text)
+    if guard_hit is not None:
+        decision, reason, response_text = guard_hit
+        return _record_and_return(g_log, decision, reason, anonymized, response_text)
 
     return InputGuardResult(decision="allow")

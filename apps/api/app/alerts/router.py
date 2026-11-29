@@ -1,3 +1,5 @@
+"""FastAPI routes for Web Push alert subscriptions, threshold checks, and morning briefings."""
+
 from datetime import datetime
 from typing import Annotated, Any
 from uuid import UUID
@@ -19,9 +21,7 @@ class PushSubscribeRequest(BaseModel):
     p256dh: str = Field(default="test-p256dh", min_length=1, max_length=500)
     auth: str = Field(default="test-auth", min_length=1, max_length=500)
     city: str = Field(default="Delhi", min_length=1, max_length=100)
-    sensitivity_level: str = Field(
-        default="general", pattern="^(general|elevated|sensitive)$"
-    )
+    sensitivity_level: str = Field(default="general", pattern="^(general|elevated|sensitive)$")
     custom_threshold_aqi: int | None = Field(default=None, ge=50, le=500)
     quiet_start_hour: int = Field(default=22, ge=0, le=23)
     quiet_end_hour: int = Field(default=6, ge=0, le=23)
@@ -59,9 +59,7 @@ def _resolve_alert_owner(requested_user_id: str, current_user_id: UUID) -> str:
     """Enforce per-user JWT ownership on alert endpoints."""
     uid = str(current_user_id)
     if requested_user_id not in ("anonymous", uid):
-        raise HTTPException(
-            status_code=403, detail="Cannot access another user's alerts."
-        )
+        raise HTTPException(status_code=403, detail="Cannot access another user's alerts.")
     return uid
 
 
@@ -118,9 +116,7 @@ async def evaluate_alerts(
     )
     return {
         "sent_count": len(sent),
-        "alerts": [
-            {"id": m.id, "kind": m.kind, "title": m.title, "body": m.body} for m in sent
-        ],
+        "alerts": [{"id": m.id, "kind": m.kind, "title": m.title, "body": m.body} for m in sent],
     }
 
 
@@ -143,9 +139,7 @@ async def trigger_morning_briefing(
     )
     return {
         "sent_count": len(sent),
-        "alerts": [
-            {"id": m.id, "kind": m.kind, "title": m.title, "body": m.body} for m in sent
-        ],
+        "alerts": [{"id": m.id, "kind": m.kind, "title": m.title, "body": m.body} for m in sent],
     }
 
 

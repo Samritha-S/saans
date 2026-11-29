@@ -1,3 +1,5 @@
+"""CPCB National Air Quality Index (NAQI) breakpoint piece-wise linear calculation."""
+
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
@@ -7,6 +9,8 @@ from typing import Any
 import yaml
 
 BREAKPOINTS_PATH = Path(__file__).with_name("breakpoints.yaml")
+MAX_NAQI = 500
+MIN_OFFICIAL_POLLUTANTS = 3
 
 
 @dataclass(frozen=True)
@@ -41,9 +45,7 @@ class NaqiResult:
 
 
 @lru_cache
-def load_breakpoints() -> (
-    tuple[str, list[CategoryBand], dict[str, list[BreakpointBand]]]
-):
+def load_breakpoints() -> tuple[str, list[CategoryBand], dict[str, list[BreakpointBand]]]:
     """Load versioned CPCB NAQI breakpoint tables from YAML."""
     raw: dict[str, Any] = yaml.safe_load(BREAKPOINTS_PATH.read_text(encoding="utf-8"))
     version = str(raw["version"])
@@ -72,7 +74,7 @@ def load_breakpoints() -> (
 def category_for_aqi(aqi: int) -> str:
     """Map numeric NAQI (0-500) to CPCB category name."""
     _, categories, _ = load_breakpoints()
-    clamped = max(0, min(500, aqi))
+    clamped = max(0, min(MAX_NAQI, aqi))
     for cat in categories:
         if cat.min_aqi <= clamped <= cat.max_aqi:
             return cat.name
@@ -82,9 +84,7 @@ def category_for_aqi(aqi: int) -> str:
 def compute_sub_index(pollutant: str, concentration: float) -> int:
     """Compute CPCB NAQI sub-index for a single pollutant concentration."""
     if concentration < 0:
-        raise ValueError(
-            f"Concentration for {pollutant} cannot be negative: {concentration}"
-        )
+        raise ValueError(f"Concentration for {pollutant} cannot be negative: {concentration}")
 
     _, _, pollutants = load_breakpoints()
     key = pollutant.lower()
@@ -94,16 +94,13 @@ def compute_sub_index(pollutant: str, concentration: float) -> int:
     bands = pollutants[key]
     for idx, band in enumerate(bands):
         if band.b_hi is None:
-            # Open-ended Severe band (> previous b_hi). Cap at 500 per CPCB 0-500 scale.
-            # Uses the previous band's slope from b_lo to extrapolate gently, clamped to [401, 500].
             prev = bands[idx - 1]
             assert prev.b_hi is not None
             slope = (prev.i_hi - prev.i_lo) / (prev.b_hi - prev.b_lo)
             raw_aqi = band.i_lo + slope * (concentration - band.b_lo)
-            return min(500, max(band.i_lo, round(raw_aqi)))
+            return min(MAX_NAQI, max(band.i_lo, round(raw_aqi)))
 
         if concentration <= band.b_hi:
-            # Handle fractional gap between prev.b_hi and band.b_lo (e.g., 50.4 between 50 and 51)
             if concentration < band.b_lo and idx > 0:
                 prev = bands[idx - 1]
                 assert prev.b_hi is not None
@@ -117,7 +114,7 @@ def compute_sub_index(pollutant: str, concentration: float) -> int:
             ) + band.i_lo
             return round(raw_aqi)
 
-    return 500
+    return MAX_NAQI
 
 
 def compute_naqi(concentrations: Mapping[str, float | None]) -> NaqiResult:
@@ -140,7 +137,7 @@ def compute_naqi(concentrations: Mapping[str, float | None]) -> NaqiResult:
     dominant = max(sub_indices, key=lambda k: sub_indices[k])
     overall = sub_indices[dominant]
     has_pm = "pm25" in sub_indices or "pm10" in sub_indices
-    official = len(sub_indices) >= 3 and has_pm
+    official = len(sub_indices) >= MIN_OFFICIAL_POLLUTANTS and has_pm
 
     return NaqiResult(
         aqi=overall,

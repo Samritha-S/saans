@@ -6,9 +6,7 @@ from app.core.config import get_settings
 from app.main import create_app
 
 
-def test_demo_reset_clears_state_and_reseeds_delhi_child_and_elderly_household() -> (
-    None
-):
+def test_demo_reset_clears_state_and_reseeds_delhi_child_and_elderly_household() -> None:
     app = create_app()
     client = TestClient(app)
 
@@ -22,9 +20,7 @@ def test_demo_reset_clears_state_and_reseeds_delhi_child_and_elderly_household()
     )
     assert len(get_alert_store().get_active_subscriptions("temp_user")) == 1
 
-    res = client.post(
-        "/v1/demo/reset", headers={"X-Demo-Reset-Secret": "dev-demo-reset"}
-    )
+    res = client.post("/v1/demo/reset", headers={"X-Demo-Reset-Secret": "dev-demo-reset"})
     assert res.status_code == 200
     body = res.json()
     assert body["reset"] is True
@@ -45,17 +41,13 @@ def test_demo_reset_requires_secret_and_demo_mode(
     missing = client.post("/v1/demo/reset")
     assert missing.status_code == 403
 
-    wrong = client.post(
-        "/v1/demo/reset", headers={"X-Demo-Reset-Secret": "wrong-secret"}
-    )
+    wrong = client.post("/v1/demo/reset", headers={"X-Demo-Reset-Secret": "wrong-secret"})
     assert wrong.status_code == 403
 
     monkeypatch.setenv("LLM_API_KEY", "test-live-key")
     get_settings.cache_clear()
     try:
-        live_mode = client.post(
-            "/v1/demo/reset", headers={"X-Demo-Reset-Secret": "dev-demo-reset"}
-        )
+        live_mode = client.post("/v1/demo/reset", headers={"X-Demo-Reset-Secret": "dev-demo-reset"})
         assert live_mode.status_code == 403
     finally:
         monkeypatch.delenv("LLM_API_KEY", raising=False)
@@ -65,9 +57,7 @@ def test_demo_reset_requires_secret_and_demo_mode(
     monkeypatch.setenv("JWT_SECRET", "a" * 32)
     get_settings.cache_clear()
     try:
-        prod_mode = client.post(
-            "/v1/demo/reset", headers={"X-Demo-Reset-Secret": "dev-demo-reset"}
-        )
+        prod_mode = client.post("/v1/demo/reset", headers={"X-Demo-Reset-Secret": "dev-demo-reset"})
         assert prod_mode.status_code == 403
     finally:
         monkeypatch.delenv("APP_ENV", raising=False)

@@ -22,10 +22,7 @@ def test_security_headers_and_input_limits() -> None:
             "Access-Control-Request-Method": "GET",
         },
     )
-    assert (
-        allowed_cors.headers.get("access-control-allow-origin")
-        == "http://localhost:5173"
-    )
+    assert allowed_cors.headers.get("access-control-allow-origin") == "http://localhost:5173"
 
     disallowed_cors = client.options(
         "/health",
@@ -128,11 +125,7 @@ async def test_gemini_adapter_mock_transport_and_no_key_leak() -> None:
             200,
             json={
                 "candidates": [
-                    {
-                        "content": {
-                            "parts": [{"text": "Keep outdoor exercise brief today."}]
-                        }
-                    }
+                    {"content": {"parts": [{"text": "Keep outdoor exercise brief today."}]}}
                 ],
                 "usageMetadata": {"promptTokenCount": 12, "candidatesTokenCount": 7},
             },
@@ -147,9 +140,7 @@ async def test_gemini_adapter_mock_transport_and_no_key_leak() -> None:
 
     # 2. 429 rate-limit error never leaks API key
     err_429_transport = httpx.MockTransport(
-        lambda request: httpx.Response(
-            429, json={"error": {"message": "quota exceeded"}}
-        )
+        lambda request: httpx.Response(429, json={"error": {"message": "quota exceeded"}})
     )
     async with httpx.AsyncClient(transport=err_429_transport) as http_client:
         adapter = GeminiLLMAdapter(api_key=secret_key, client=http_client)
@@ -161,9 +152,7 @@ async def test_gemini_adapter_mock_transport_and_no_key_leak() -> None:
     def _timeout(_: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout("timed out")
 
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(_timeout)
-    ) as http_client:
+    async with httpx.AsyncClient(transport=httpx.MockTransport(_timeout)) as http_client:
         adapter = GeminiLLMAdapter(api_key=secret_key, client=http_client)
         with pytest.raises(Exception) as exc_to:
             await adapter.generate(msgs)

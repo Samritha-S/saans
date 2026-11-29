@@ -1,3 +1,5 @@
+"""Air quality ingestion service, multi-source fallback, and Redis/memory caching."""
+
 import asyncio
 import json
 from collections.abc import Awaitable, Callable
@@ -5,7 +7,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import httpx
 import redis.asyncio as aioredis
+from pydantic import ValidationError
+from redis.exceptions import RedisError
 
 from app.air_quality.adapters.base import AirQualityAdapter, ForecastAdapter
 from app.air_quality.averaging import compute_rolling_naqi
@@ -13,6 +18,7 @@ from app.air_quality.naqi import compute_naqi
 from app.air_quality.schemas import CanonicalReading, ForecastHour
 from app.air_quality.stations import (
     SEED_STATIONS,
+    PoolResolvedStation,
     StationInfo,
     resolve_nearest_station_in_memory,
 )
@@ -23,6 +29,24 @@ logger = get_logger(__name__)
 STALE_THRESHOLD = timedelta(hours=3)
 READING_CACHE_TTL_SECONDS = 15 * 60
 FORECAST_CACHE_TTL_SECONDS = 60 * 60
+MAX_HISTORY_READINGS = 48
+
+_ADAPTER_ERRORS = (
+    httpx.HTTPError,
+    RuntimeError,
+    TimeoutError,
+    ValueError,
+    KeyError,
+    ValidationError,
+)
+_REDIS_CACHE_ERRORS = (
+    RedisError,
+    OSError,
+    RuntimeError,
+    ValueError,
+    TypeError,
+    ValidationError,
+)
 
 
 @dataclass(frozen=True)
@@ -54,7 +78,7 @@ async def retry_with_backoff[T](
     for attempt in range(retries + 1):
         try:
             return await fn(*args, **kwargs)
-        except Exception as exc:  # noqa: BLE001
+        except _ADAPTER_ERRORS as exc:
             last_exc = exc
             if attempt < retries:
                 await asyncio.sleep(base_delay * (2**attempt))
@@ -73,6 +97,7 @@ class AirQualityService:
         redis_client: aioredis.Redis | None = None,
         stations: list[StationInfo] | None = None,
     ) -> None:
+        """Initialize service with station adapters, forecast adapter, and optional Redis."""
         self.primary = primary_adapter
         self.secondary = secondary_adapter
         self.forecast_adapter = forecast_adapter
@@ -82,90 +107,101 @@ class AirQualityService:
         self._memory_reading_history: dict[str, list[CanonicalReading]] = {}
         self._memory_forecast_cache: dict[str, list[ForecastHour]] = {}
 
-    async def get_current_air(
-        self, lat: float, lon: float, cell_id: str
+    def _build_live_station_result(
+        self,
+        reading: CanonicalReading,
+        resolved: PoolResolvedStation,
+        now: datetime,
     ) -> AirReadingResult:
+        """Build AirReadingResult from a live station reading and its rolling NAQI."""
+        history = self._memory_reading_history.get(reading.station_id, [reading])
+        rolling = compute_rolling_naqi(history, now=reading.observed_at)
+        averaged_reading = reading.model_copy(
+            update={
+                "pm25": rolling.averaged_pollutants.get("pm25"),
+                "pm10": rolling.averaged_pollutants.get("pm10"),
+                "no2": rolling.averaged_pollutants.get("no2"),
+                "so2": rolling.averaged_pollutants.get("so2"),
+                "co": rolling.averaged_pollutants.get("co"),
+                "o3": rolling.averaged_pollutants.get("o3"),
+                "aqi": rolling.naqi.aqi,
+                "category": rolling.naqi.category,
+                "dominant_pollutant": rolling.naqi.dominant_pollutant,
+            }
+        )
+        age = max(0, int((now - reading.observed_at).total_seconds()))
+        stale = timedelta(seconds=age) > STALE_THRESHOLD
+        confidence = "low" if stale else ("medium" if rolling.provisional else "high")
+        warning = "Reading is older than 3 hours (stale)." if stale else None
+        return AirReadingResult(
+            reading=averaged_reading,
+            station=resolved.station,
+            distance_km=resolved.distance_km,
+            representativeness=resolved.representativeness,
+            age_seconds=age,
+            stale=stale,
+            confidence=confidence,
+            is_modeled_fallback=False,
+            provisional=rolling.provisional,
+            averaging_note=rolling.averaging_note,
+            warning=warning,
+        )
+
+    def _build_modeled_result(
+        self, modeled: CanonicalReading, resolved: PoolResolvedStation
+    ) -> AirReadingResult:
+        """Build AirReadingResult for a modeled Open-Meteo fallback reading."""
+        return AirReadingResult(
+            reading=modeled,
+            station=resolved.station,
+            distance_km=resolved.distance_km,
+            representativeness="low",
+            age_seconds=0,
+            stale=False,
+            confidence="low",
+            is_modeled_fallback=True,
+            warning=(
+                "Nearest monitoring station is over 15 km away or unavailable; "
+                "using modeled estimate with low representativeness."
+            ),
+        )
+
+    def _build_cached_result(
+        self, cached: CanonicalReading, resolved: PoolResolvedStation, now: datetime
+    ) -> AirReadingResult:
+        """Build AirReadingResult for a last-resort cached station reading."""
+        age = max(0, int((now - cached.observed_at).total_seconds()))
+        return AirReadingResult(
+            reading=cached,
+            station=resolved.station,
+            distance_km=resolved.distance_km,
+            representativeness=resolved.representativeness,
+            age_seconds=age,
+            stale=True,
+            confidence="low",
+            is_modeled_fallback=False,
+            warning="Live sources unavailable; showing last cached reading.",
+        )
+
+    async def get_current_air(self, lat: float, lon: float, cell_id: str) -> AirReadingResult:
         """Resolve nearest station and return live, fallback, modeled, or cached AQI."""
         resolved = resolve_nearest_station_in_memory(lat, lon, self.stations)
         now = datetime.now(UTC)
 
-        # If station exists and is within 15 km, try live station sources first.
         if resolved.station is not None and resolved.representativeness == "high":
             reading = await self._fetch_station_with_fallback(resolved.station)
             if reading is not None:
                 await self._cache_reading(reading)
-                history = self._memory_reading_history.get(
-                    reading.station_id, [reading]
-                )
-                rolling = compute_rolling_naqi(history, now=reading.observed_at)
-                averaged_reading = reading.model_copy(
-                    update={
-                        "pm25": rolling.averaged_pollutants.get("pm25"),
-                        "pm10": rolling.averaged_pollutants.get("pm10"),
-                        "no2": rolling.averaged_pollutants.get("no2"),
-                        "so2": rolling.averaged_pollutants.get("so2"),
-                        "co": rolling.averaged_pollutants.get("co"),
-                        "o3": rolling.averaged_pollutants.get("o3"),
-                        "aqi": rolling.naqi.aqi,
-                        "category": rolling.naqi.category,
-                        "dominant_pollutant": rolling.naqi.dominant_pollutant,
-                    }
-                )
-                age = max(0, int((now - reading.observed_at).total_seconds()))
-                stale = timedelta(seconds=age) > STALE_THRESHOLD
-                confidence = (
-                    "low" if stale else ("medium" if rolling.provisional else "high")
-                )
-                warning = "Reading is older than 3 hours (stale)." if stale else None
-                return AirReadingResult(
-                    reading=averaged_reading,
-                    station=resolved.station,
-                    distance_km=resolved.distance_km,
-                    representativeness=resolved.representativeness,
-                    age_seconds=age,
-                    stale=stale,
-                    confidence=confidence,
-                    is_modeled_fallback=False,
-                    provisional=rolling.provisional,
-                    averaging_note=rolling.averaging_note,
-                    warning=warning,
-                )
+                return self._build_live_station_result(reading, resolved, now)
 
-        # Fallback to Open-Meteo modeled PM2.5 when station is >15 km away, missing, or down.
         modeled = await self._fetch_modeled_reading(lat, lon, cell_id)
         if modeled is not None:
-            warning = (
-                "Nearest monitoring station is over 15 km away or unavailable; "
-                "using modeled estimate with low representativeness."
-            )
-            return AirReadingResult(
-                reading=modeled,
-                station=resolved.station,
-                distance_km=resolved.distance_km,
-                representativeness="low",
-                age_seconds=0,
-                stale=False,
-                confidence="low",
-                is_modeled_fallback=True,
-                warning=warning,
-            )
+            return self._build_modeled_result(modeled, resolved)
 
-        # Final fallback: last cached station reading labeled with age.
         if resolved.station is not None:
             cached = await self._get_cached_reading(resolved.station.id)
             if cached is not None:
-                age = max(0, int((now - cached.observed_at).total_seconds()))
-                return AirReadingResult(
-                    reading=cached,
-                    station=resolved.station,
-                    distance_km=resolved.distance_km,
-                    representativeness=resolved.representativeness,
-                    age_seconds=age,
-                    stale=True,
-                    confidence="low",
-                    is_modeled_fallback=False,
-                    warning="Live sources unavailable; showing last cached reading.",
-                )
+                return self._build_cached_result(cached, resolved, now)
 
         raise RuntimeError("All air quality data sources and caches are unavailable.")
 
@@ -183,9 +219,7 @@ class AirQualityService:
         await self._cache_forecast(cell_id, data)
         return data[:hours]
 
-    async def _fetch_station_with_fallback(
-        self, station: StationInfo
-    ) -> CanonicalReading | None:
+    async def _fetch_station_with_fallback(self, station: StationInfo) -> CanonicalReading | None:
         adapters: list[AirQualityAdapter] = (
             [self.primary, self.secondary]
             if station.source == self.primary.source_name
@@ -193,12 +227,10 @@ class AirQualityService:
         )
         for adapter in adapters:
             try:
-                reading = await retry_with_backoff(
-                    adapter.fetch_station_reading, station.id
-                )
+                reading = await retry_with_backoff(adapter.fetch_station_reading, station.id)
                 if reading is not None:
                     return reading
-            except Exception as exc:  # noqa: BLE001
+            except _ADAPTER_ERRORS as exc:
                 logger.warning(
                     "adapter_fetch_failed",
                     adapter=adapter.source_name,
@@ -214,7 +246,7 @@ class AirQualityService:
             hours = await retry_with_backoff(
                 self.forecast_adapter.fetch_forecast, lat, lon, cell_id, 2
             )
-        except Exception as exc:  # noqa: BLE001
+        except _ADAPTER_ERRORS as exc:
             logger.warning("modeled_fallback_failed", cell_id=cell_id, error=str(exc))
             return None
 
@@ -237,8 +269,8 @@ class AirQualityService:
         self._memory_reading_cache[reading.station_id] = reading
         hist = self._memory_reading_history.setdefault(reading.station_id, [])
         hist.append(reading)
-        if len(hist) > 48:
-            self._memory_reading_history[reading.station_id] = hist[-48:]
+        if len(hist) > MAX_HISTORY_READINGS:
+            self._memory_reading_history[reading.station_id] = hist[-MAX_HISTORY_READINGS:]
         if self.redis is None:
             return
         try:
@@ -247,7 +279,7 @@ class AirQualityService:
                 reading.model_dump_json(),
                 ex=READING_CACHE_TTL_SECONDS,
             )
-        except Exception as exc:  # noqa: BLE001
+        except _REDIS_CACHE_ERRORS as exc:
             logger.warning("redis_cache_write_failed", error=str(exc))
 
     async def _get_cached_reading(self, station_id: str) -> CanonicalReading | None:
@@ -256,7 +288,7 @@ class AirQualityService:
                 raw = await self.redis.get(f"aq:{station_id}")
                 if raw:
                     return CanonicalReading.model_validate_json(raw)
-            except Exception as exc:  # noqa: BLE001
+            except _REDIS_CACHE_ERRORS as exc:
                 logger.warning("redis_cache_read_failed", error=str(exc))
         return self._memory_reading_cache.get(station_id)
 
@@ -271,7 +303,7 @@ class AirQualityService:
                 payload,
                 ex=FORECAST_CACHE_TTL_SECONDS,
             )
-        except Exception as exc:  # noqa: BLE001
+        except _REDIS_CACHE_ERRORS as exc:
             logger.warning("redis_forecast_write_failed", error=str(exc))
 
     async def _get_cached_forecast(self, cell_id: str) -> list[ForecastHour] | None:
@@ -281,7 +313,7 @@ class AirQualityService:
                 if raw:
                     items = json.loads(raw)
                     return [ForecastHour.model_validate(item) for item in items]
-            except Exception as exc:  # noqa: BLE001
+            except _REDIS_CACHE_ERRORS as exc:
                 logger.warning("redis_forecast_read_failed", error=str(exc))
         return self._memory_forecast_cache.get(cell_id)
 
@@ -290,6 +322,7 @@ class IngestionWorker:
     """Background worker for 15-min readings and 1-hour forecasts."""
 
     def __init__(self, service: AirQualityService) -> None:
+        """Initialize background worker with an AirQualityService instance."""
         self.service = service
 
     async def run_readings_once(self) -> int:
@@ -311,8 +344,6 @@ class IngestionWorker:
             try:
                 await self.service.get_forecast(lat, lon, cell_id, hours=48)
                 ingested += 1
-            except Exception as exc:  # noqa: BLE001
-                logger.warning(
-                    "forecast_ingest_failed", cell_id=cell_id, error=str(exc)
-                )
+            except _ADAPTER_ERRORS as exc:
+                logger.warning("forecast_ingest_failed", cell_id=cell_id, error=str(exc))
         return ingested

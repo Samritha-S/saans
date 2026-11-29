@@ -47,9 +47,7 @@ def test_purifier_suitability_uses_aham_rating_basis_label() -> None:
 
 
 def test_unverified_constant_never_reports_confidence_above_low() -> None:
-    indoor = calc_indoor_pm(
-        c_out=200.0, windows_open=False, cadr=0.0, room_volume_m3=40.0
-    )
+    indoor = calc_indoor_pm(c_out=200.0, windows_open=False, cadr=0.0, room_volume_m3=40.0)
     assert indoor.confidence == "low"
     assert any("unverified constants used" in a.lower() for a in indoor.assumptions)
 
@@ -82,9 +80,7 @@ def test_product_choice_constants_excluded_from_unverified_count_and_capping() -
 
 
 def test_cooking_switch_blocked_until_constants_verified() -> None:
-    cooking = calc_cooking_switch(
-        fuel_from="biomass", fuel_to="induction", cooking_minutes=60.0
-    )
+    cooking = calc_cooking_switch(fuel_from="biomass", fuel_to="induction", cooking_minutes=60.0)
     assert cooking.value is None
     assert cooking.label == "insufficient verified data"
     assert cooking.confidence == "low"
@@ -99,9 +95,7 @@ def test_time_above_guideline_reports_who_and_india_standards_without_unsafe() -
     assert avoided.label == "hours above the WHO 24-hour guideline level"
     assert avoided.value == 1.0  # baseline: 2 > 15; plan: 1 > 15
     assert avoided.metadata["who_hours_avoided"] == 1
-    assert (
-        avoided.metadata["india_hours_avoided"] == 1
-    )  # baseline: 1 > 60; plan: 0 > 60
+    assert avoided.metadata["india_hours_avoided"] == 1  # baseline: 1 > 60; plan: 0 > 60
     assert avoided.metadata["india_label"] == "hours above the Indian 24-hour standard"
     assert "unsafe" not in str(avoided.model_dump()).lower()
 
@@ -160,9 +154,7 @@ def test_property_protective_plan_exposure_never_exceeds_baseline() -> None:
         )
         plan = calc_time_weighted_exposure(
             [
-                MicroenvironmentSegment(
-                    name="out", pm25=c_out, hours=t_out_plan, activity="light"
-                ),
+                MicroenvironmentSegment(name="out", pm25=c_out, hours=t_out_plan, activity="light"),
                 MicroenvironmentSegment(
                     name="in", pm25=c_in, hours=24.0 - t_out_plan, activity="rest"
                 ),
@@ -200,29 +192,20 @@ def test_default_hours_marked_in_assumptions_and_low_confidence() -> None:
     body = res.json()
     for key in ("exposure_baseline", "exposure_plan"):
         assert body[key]["confidence"] == "low"
-        assert any(
-            "default, not your routine" in a.lower() for a in body[key]["assumptions"]
-        )
+        assert any("default, not your routine" in a.lower() for a in body[key]["assumptions"])
 
 
 def test_weekly_summary_endpoint_excludes_sensitive_profile_data() -> None:
     client = TestClient(create_app())
-    res = client.get(
-        "/v1/summary/weekly?city=Delhi&actions_completed=4&actions_total=7"
-    )
+    res = client.get("/v1/summary/weekly?city=Delhi&actions_completed=4&actions_total=7")
     assert res.status_code == 200
     body = res.json()
     assert body["city"] == "Delhi"
     assert body["actions_completed"] == 4
     assert body["actions_total"] == 7
     assert "Saans Weekly Summary (Delhi)" in body["share_text"]
-    assert (
-        "Estimate based on a default routine, not your actual day" in body["share_text"]
-    )
-    assert (
-        body["routine_note"]
-        == "Estimate based on a default routine, not your actual day."
-    )
+    assert "Estimate based on a default routine, not your actual day" in body["share_text"]
+    assert body["routine_note"] == "Estimate based on a default routine, not your actual day."
     serialized = str(body).lower()
     for forbidden in (
         "respiratory",

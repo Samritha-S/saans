@@ -148,9 +148,7 @@ def test_guardrail_logger_records_anonymized_context_only() -> None:
     assert "[REDACTED_EMAIL]" in entries[0].anonymized_context
 
 
-def test_output_validator_allows_non_unit_numerals_spelled_numbers_and_context() -> (
-    None
-):
+def test_output_validator_allows_non_unit_numerals_spelled_numbers_and_context() -> None:
     draft = DraftAnswer(
         answer_markdown=(
             "In 2026, when PM2.5 pushes AQI to 214, wear an N95 mask after 8 AM "
@@ -202,9 +200,7 @@ def test_topic_filter_allows_air_vocabulary_and_typos_and_blocks_off_topic() -> 
         assert evaluate_input(q).decision == "off_topic", f"Expected off_topic for: {q}"
 
 
-def test_output_validator_accepts_equivalent_markers_and_prunes_unsupported_sentences() -> (
-    None
-):
+def test_output_validator_accepts_equivalent_markers_and_prunes_unsupported_sentences() -> None:
     draft_bracket = DraftAnswer(
         answer_markdown="PM2.5 raises respiratory risk [1].",
         citations=[{"id": "c1", "kb_chunk_id": "who_ambient_air_c0"}],

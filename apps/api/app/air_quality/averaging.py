@@ -1,3 +1,5 @@
+"""CPCB 24-hour and 8-hour rolling average calculations for NAQI."""
+
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -21,63 +23,67 @@ class RollingNaqiResult:
     averaging_note: str | None
 
 
+def _collect_hourly_buckets(
+    sorted_readings: Sequence[CanonicalReading],
+    pollutant: str,
+    cutoff: datetime,
+    ref_time: datetime,
+) -> dict[datetime, float]:
+    """Bucket readings by UTC hour within [cutoff, ref_time]."""
+    buckets: dict[datetime, float] = {}
+    for r in sorted_readings:
+        obs = r.observed_at if r.observed_at.tzinfo else r.observed_at.replace(tzinfo=UTC)
+        if cutoff <= obs <= ref_time:
+            val = getattr(r, pollutant)
+            if val is not None:
+                hour_key = obs.replace(minute=0, second=0, microsecond=0)
+                buckets[hour_key] = float(val)
+    return buckets
+
+
+def _average_single_pollutant(
+    sorted_readings: Sequence[CanonicalReading],
+    latest: CanonicalReading,
+    pollutant: str,
+    ref_time: datetime,
+) -> tuple[float | None, str | None]:
+    """Compute rolling mean for one pollutant; return (value, provisional_reason)."""
+    is_8h = pollutant in WINDOW_8H_POLLUTANTS
+    window = timedelta(hours=8) if is_8h else timedelta(hours=24)
+    min_hours = MIN_HOURS_8H if is_8h else MIN_HOURS_24H
+    buckets = _collect_hourly_buckets(sorted_readings, pollutant, ref_time - window, ref_time)
+
+    if len(buckets) >= min_hours:
+        return round(sum(buckets.values()) / len(buckets), 2), None
+
+    latest_val = getattr(latest, pollutant)
+    if latest_val is not None:
+        return float(latest_val), f"{pollutant.upper()} ({len(buckets)}/{min_hours}h)"
+    return None, None
+
+
 def compute_rolling_naqi(
     readings: Sequence[CanonicalReading],
     now: datetime | None = None,
 ) -> RollingNaqiResult:
-    """Compute NAQI using CPCB 24h (PM2.5/PM10/NO2/SO2) and 8h (CO/O3) rolling averages.
-
-    Marks the result as provisional when hourly history does not meet completeness
-    thresholds (at least 16 of 24 hourly values for 24h pollutants, or 6 of 8 for
-    8h pollutants).
-    """
+    """Compute NAQI using CPCB 24h (PM2.5/PM10/NO2/SO2) and 8h (CO/O3) rolling averages."""
     if not readings:
         raise ValueError("At least one reading is required to compute rolling NAQI")
-
     ref_time = now or max(r.observed_at for r in readings)
     if ref_time.tzinfo is None:
         ref_time = ref_time.replace(tzinfo=UTC)
 
     sorted_readings = sorted(readings, key=lambda r: r.observed_at)
     latest = sorted_readings[-1]
-
     averaged: dict[str, float | None] = {}
-    provisional = False
     insufficient: list[str] = []
-
     for pol in (*WINDOW_24H_POLLUTANTS, *WINDOW_8H_POLLUTANTS):
-        is_8h = pol in WINDOW_8H_POLLUTANTS
-        window = timedelta(hours=8) if is_8h else timedelta(hours=24)
-        min_hours = MIN_HOURS_8H if is_8h else MIN_HOURS_24H
-        cutoff = ref_time - window
+        val, reason = _average_single_pollutant(sorted_readings, latest, pol, ref_time)
+        averaged[pol] = val
+        if reason is not None:
+            insufficient.append(reason)
 
-        hourly_buckets: dict[datetime, float] = {}
-        for r in sorted_readings:
-            obs = (
-                r.observed_at
-                if r.observed_at.tzinfo
-                else r.observed_at.replace(tzinfo=UTC)
-            )
-            if cutoff <= obs <= ref_time:
-                val = getattr(r, pol)
-                if val is not None:
-                    hour_key = obs.replace(minute=0, second=0, microsecond=0)
-                    hourly_buckets[hour_key] = float(val)
-
-        if len(hourly_buckets) >= min_hours:
-            averaged[pol] = round(sum(hourly_buckets.values()) / len(hourly_buckets), 2)
-        else:
-            latest_val = getattr(latest, pol)
-            if latest_val is not None:
-                averaged[pol] = float(latest_val)
-                provisional = True
-                insufficient.append(
-                    f"{pol.upper()} ({len(hourly_buckets)}/{min_hours}h)"
-                )
-            else:
-                averaged[pol] = None
-
-    naqi = compute_naqi(averaged)
+    provisional = len(insufficient) > 0
     note = (
         "Provisional: insufficient hourly history for CPCB rolling average "
         f"({', '.join(insufficient)})."
@@ -85,7 +91,7 @@ def compute_rolling_naqi(
         else None
     )
     return RollingNaqiResult(
-        naqi=naqi,
+        naqi=compute_naqi(averaged),
         averaged_pollutants=averaged,
         provisional=provisional,
         averaging_note=note,

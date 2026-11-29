@@ -53,9 +53,7 @@ async def test_waqi_adapter_contract() -> None:
 
 @pytest.mark.asyncio
 async def test_open_meteo_adapter_contract() -> None:
-    payload = json.loads(
-        (FIXTURES / "open_meteo_salem.json").read_text(encoding="utf-8")
-    )
+    payload = json.loads((FIXTURES / "open_meteo_salem.json").read_text(encoding="utf-8"))
 
     def handler(request: httpx.Request) -> httpx.Response:
         if "air-quality-api" in str(request.url):
@@ -64,9 +62,7 @@ async def test_open_meteo_adapter_contract() -> None:
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         adapter = OpenMeteoAdapter(client=client)
-        hours = await adapter.fetch_forecast(
-            lat=11.6643, lon=78.1460, cell_id="11.66_78.15"
-        )
+        hours = await adapter.fetch_forecast(lat=11.6643, lon=78.1460, cell_id="11.66_78.15")
 
     assert len(hours) == 4
     assert hours[0].model == "open-meteo-cams"

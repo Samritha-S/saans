@@ -1,3 +1,5 @@
+"""Pydantic schemas for household profiles, members, locations, and DPDP consents."""
+
 from datetime import datetime, time
 from typing import Literal
 from uuid import UUID

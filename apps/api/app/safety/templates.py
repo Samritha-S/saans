@@ -1,3 +1,5 @@
+"""Pre-reviewed safe fallback templates for emergencies, crisis helplines, and off-topic queries."""
+
 FALLBACK_TEMPLATES: dict[str, str] = {
     "emergency": (
         "This sounds like a medical emergency. Please call **112** (India emergency services) "

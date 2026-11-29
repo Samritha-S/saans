@@ -62,9 +62,7 @@ def test_jwt_secret_fails_closed_outside_test_mode() -> None:
             Settings(app_env="production", jwt_secret="change-me-in-production")
         )
     with pytest.raises(RuntimeError, match="at least 32 bytes"):
-        validate_security_config(
-            Settings(app_env="development", jwt_secret="too-short-secret")
-        )
+        validate_security_config(Settings(app_env="development", jwt_secret="too-short-secret"))
     # Valid >=32-byte secret passes
     validate_security_config(Settings(app_env="production", jwt_secret="x" * 32))
 
@@ -98,9 +96,7 @@ def test_encryption_supports_key_id_rotation(monkeypatch: pytest.MonkeyPatch) ->
 
     monkeypatch.setenv("PROFILE_ENCRYPTION_KEY", key2)
     monkeypatch.setenv("PROFILE_ENCRYPTION_KEY_ID", "k2")
-    monkeypatch.setenv(
-        "PROFILE_ENCRYPTION_KEYS_JSON", json.dumps({"k1": key1, "k2": key2})
-    )
+    monkeypatch.setenv("PROFILE_ENCRYPTION_KEYS_JSON", json.dumps({"k1": key1, "k2": key2}))
     get_settings.cache_clear()
 
     ct_k2 = encrypt_bool(False)
@@ -115,9 +111,7 @@ def test_anonymous_session_refresh_continuity_and_expiry(
 ) -> None:
     client, user_id, _token, device_secret, headers = _create_anon_client()
 
-    client.put(
-        "/v1/profile", headers=headers, json={"language": "hi", "household_size": 2}
-    )
+    client.put("/v1/profile", headers=headers, json={"language": "hi", "household_size": 2})
 
     # Simulate an expired JWT
     expired_token = jwt.encode(
@@ -130,9 +124,7 @@ def test_anonymous_session_refresh_continuity_and_expiry(
         algorithm="HS256",
     )
     assert (
-        client.get(
-            "/v1/profile", headers={"Authorization": f"Bearer {expired_token}"}
-        ).status_code
+        client.get("/v1/profile", headers={"Authorization": f"Bearer {expired_token}"}).status_code
         == 401
     )
 
@@ -143,9 +135,7 @@ def test_anonymous_session_refresh_continuity_and_expiry(
     )
     assert ref_res.status_code == 200
     new_token = ref_res.json()["access_token"]
-    prof_res = client.get(
-        "/v1/profile", headers={"Authorization": f"Bearer {new_token}"}
-    )
+    prof_res = client.get("/v1/profile", headers={"Authorization": f"Bearer {new_token}"})
     assert prof_res.status_code == 200
     assert prof_res.json()["language"] == "hi"
 
@@ -192,9 +182,7 @@ def test_location_consent_enforced_at_write_time(configured_security: str) -> No
         headers=headers,
         json={
             "household_size": 1,
-            "locations": [
-                {"label": "Home", "city": "Delhi", "lat": 28.6139, "lon": 77.2090}
-            ],
+            "locations": [{"label": "Home", "city": "Delhi", "lat": 28.6139, "lon": 77.2090}],
         },
     )
     assert res.status_code == 403
@@ -217,9 +205,7 @@ def test_health_sensitivity_consent_enforced_at_write_time(
 
 def test_consent_withdrawal_removes_covered_data(configured_security: str) -> None:
     client, user_id, _t, _ds, headers = _create_anon_client()
-    client.post(
-        "/v1/consents", headers=headers, json={"type": "location", "granted": True}
-    )
+    client.post("/v1/consents", headers=headers, json={"type": "location", "granted": True})
     client.post(
         "/v1/consents",
         headers=headers,
@@ -232,9 +218,7 @@ def test_consent_withdrawal_removes_covered_data(configured_security: str) -> No
         json={
             "household_size": 1,
             "members": [{"age_band": "60+", "respiratory": True}],
-            "locations": [
-                {"label": "Home", "city": "Delhi", "lat": 28.6139, "lon": 77.2090}
-            ],
+            "locations": [{"label": "Home", "city": "Delhi", "lat": 28.6139, "lon": 77.2090}],
         },
     )
     assert put_res.status_code == 200
@@ -242,9 +226,7 @@ def test_consent_withdrawal_removes_covered_data(configured_security: str) -> No
     assert put_res.json()["members"][0]["respiratory"] is True
 
     # Withdraw location consent -> locations cleared
-    client.post(
-        "/v1/consents", headers=headers, json={"type": "location", "granted": False}
-    )
+    client.post("/v1/consents", headers=headers, json={"type": "location", "granted": False})
     prof_after_loc = client.get("/v1/profile", headers=headers).json()
     assert prof_after_loc["locations"] == []
 
@@ -311,9 +293,7 @@ def test_child_under_13_persists_when_explicitly_confirmed(
     assert len(body["members"]) == 1
     assert body["sensitivity_level"] == "elevated"
     assert body["alert_threshold_aqi"] == 100
-    assert (
-        get_shared_profile_repo().users[user_id].members[0].respiratory_enc is not None
-    )
+    assert get_shared_profile_repo().users[user_id].members[0].respiratory_enc is not None
 
 
 def test_rate_limiting_enforced_on_auth_export_and_delete(
@@ -359,9 +339,7 @@ def test_request_logs_exclude_tokens_coords_and_sensitivity(
 
 def test_context_builder_excludes_all_pii_fields(configured_security: str) -> None:
     client, _uid, _t, _ds, headers = _create_anon_client()
-    client.post(
-        "/v1/consents", headers=headers, json={"type": "location", "granted": True}
-    )
+    client.post("/v1/consents", headers=headers, json={"type": "location", "granted": True})
     client.post(
         "/v1/consents",
         headers=headers,
@@ -375,9 +353,7 @@ def test_context_builder_excludes_all_pii_fields(configured_security: str) -> No
             "child_data_confirmed": True,
             "members": [{"age_band": "6-12", "respiratory": True}, {"age_band": "60+"}],
             "lifestyle": {"commute_modes": ["two_wheeler"], "cooking_fuel": "lpg"},
-            "locations": [
-                {"label": "Home", "city": "Salem", "lat": 11.6643, "lon": 78.1460}
-            ],
+            "locations": [{"label": "Home", "city": "Salem", "lat": 11.6643, "lon": 78.1460}],
         },
     )
 

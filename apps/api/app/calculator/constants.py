@@ -1,3 +1,5 @@
+"""Loader and typed registry for versioned Impact Calculator constants."""
+
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -34,17 +36,14 @@ class ConstantsRegistry:
     entries: dict[str, ConstantEntry]
 
     def get(self, key: str) -> ConstantEntry:
+        """Return a constant entry by key or raise KeyError if unknown."""
         if key not in self.entries:
             raise KeyError(f"Unknown calculator constant: {key}")
         return self.entries[key]
 
     def unverified_factual_keys(self) -> list[str]:
         """Return keys of factual/definitional constants with verified=False."""
-        return [
-            k
-            for k, e in self.entries.items()
-            if e.type != "product_choice" and not e.verified
-        ]
+        return [k for k, e in self.entries.items() if e.type != "product_choice" and not e.verified]
 
 
 @lru_cache

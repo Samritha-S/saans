@@ -1,3 +1,5 @@
+"""Pydantic models for Impact Calculator envelopes, microenvironment segments, and responses."""
+
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field

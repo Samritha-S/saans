@@ -1,6 +1,10 @@
+"""Application configuration settings and fail-closed security validation."""
+
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+MIN_JWT_SECRET_BYTES = 32
 
 
 class Settings(BaseSettings):
@@ -46,13 +50,9 @@ def validate_security_config(settings: Settings | None = None) -> None:
     if cfg.app_env in ("test", "testing"):
         return
     if not cfg.jwt_secret or cfg.jwt_secret == _PLACEHOLDER_JWT:
-        raise RuntimeError(
-            "JWT_SECRET must be set to a non-placeholder value outside test mode."
-        )
-    if len(cfg.jwt_secret.encode("utf-8")) < 32:
-        raise RuntimeError(
-            "JWT_SECRET must be at least 32 bytes long outside test mode."
-        )
+        raise RuntimeError("JWT_SECRET must be set to a non-placeholder value outside test mode.")
+    if len(cfg.jwt_secret.encode("utf-8")) < MIN_JWT_SECRET_BYTES:
+        raise RuntimeError("JWT_SECRET must be at least 32 bytes long outside test mode.")
 
 
 @lru_cache

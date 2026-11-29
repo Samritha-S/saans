@@ -18,15 +18,9 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def _make_test_service(*, fail_live: bool = False) -> AirQualityService:
-    openaq_payload = json.loads(
-        (FIXTURES / "openaq_delhi.json").read_text(encoding="utf-8")
-    )
-    waqi_payload = json.loads(
-        (FIXTURES / "waqi_lucknow.json").read_text(encoding="utf-8")
-    )
-    meteo_payload = json.loads(
-        (FIXTURES / "open_meteo_salem.json").read_text(encoding="utf-8")
-    )
+    openaq_payload = json.loads((FIXTURES / "openaq_delhi.json").read_text(encoding="utf-8"))
+    waqi_payload = json.loads((FIXTURES / "waqi_lucknow.json").read_text(encoding="utf-8"))
+    meteo_payload = json.loads((FIXTURES / "open_meteo_salem.json").read_text(encoding="utf-8"))
 
     def openaq_handler(_req: httpx.Request) -> httpx.Response:
         if fail_live:
@@ -130,9 +124,7 @@ async def test_ingestion_worker_runs_readings_and_forecasts() -> None:
     worker = IngestionWorker(service)
 
     readings_count = await worker.run_readings_once()
-    forecasts_count = await worker.run_forecasts_once(
-        [(11.6643, 78.1460, "11.66_78.15")]
-    )
+    forecasts_count = await worker.run_forecasts_once([(11.6643, 78.1460, "11.66_78.15")])
 
     assert readings_count == len(SEED_STATIONS)
     assert forecasts_count == 1
@@ -159,9 +151,7 @@ async def test_stale_cached_fallback_when_all_sources_fail() -> None:
 
     service.forecast_adapter.fetch_forecast = fail_forecast  # type: ignore[method-assign]
 
-    result = await service.get_current_air(
-        delhi_station.lat, delhi_station.lon, "28.65_77.32"
-    )
+    result = await service.get_current_air(delhi_station.lat, delhi_station.lon, "28.65_77.32")
     assert result.stale is True
     assert result.confidence == "low"
     assert result.age_seconds >= 5 * 3600 - 5

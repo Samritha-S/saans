@@ -38,9 +38,7 @@ def test_community_group_create_join_aggregates_challenge_and_privacy() -> None:
     assert "names" not in data
 
     # Non-member C cannot read group without joining
-    assert (
-        client.get(f"/v1/community/groups/{code}", headers=headers_c).status_code == 403
-    )
+    assert client.get(f"/v1/community/groups/{code}", headers=headers_c).status_code == 403
 
     # Users B, C, D join (4 members -> still hidden)
     for h in (headers_b, headers_c, _auth_headers(client)):

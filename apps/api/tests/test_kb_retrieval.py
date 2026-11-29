@@ -151,9 +151,7 @@ def test_kb_retrieval_52_question_evaluation() -> None:
     assert (
         covered_hits == covered_total
     ), f"Expected 44/44 covered hits, got {covered_hits}/{covered_total}"
-    assert (
-        empty_correct == empty_total
-    ), f"Out-of-scope false hits: {empty_total - empty_correct}"
+    assert empty_correct == empty_total, f"Out-of-scope false hits: {empty_total - empty_correct}"
 
 
 EXTRA_OFF_TOPIC_QUESTIONS: list[str] = [

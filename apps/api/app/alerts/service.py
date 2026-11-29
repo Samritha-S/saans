@@ -1,9 +1,14 @@
+"""Deterministic alert store and scheduler enforcing threshold, quiet hours, and daily caps."""
+
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from app.profile.schemas import SensitivityLevel
 from app.profile.service import derive_alert_threshold
+
+MIN_CUSTOM_THRESHOLD_AQI = 50
+MAX_CUSTOM_THRESHOLD_AQI = 500
 
 
 def derive_threshold_aqi(
@@ -12,7 +17,7 @@ def derive_threshold_aqi(
 ) -> int:
     """Return personalized AQI alert threshold using profile service as single source of truth."""
     if custom_threshold_aqi is not None:
-        return max(50, min(500, custom_threshold_aqi))
+        return max(MIN_CUSTOM_THRESHOLD_AQI, min(MAX_CUSTOM_THRESHOLD_AQI, custom_threshold_aqi))
     level: SensitivityLevel = (
         "elevated" if sensitivity_level in ("elevated", "sensitive") else "general"
     )
@@ -63,6 +68,7 @@ class InMemoryAlertStore:
     """In-memory store for push subscriptions and sent alerts (no database)."""
 
     def __init__(self) -> None:
+        """Initialize empty subscriptions map and alert history list."""
         self.subscriptions: dict[tuple[str, str], PushSubscription] = {}
         self.history: list[AlertMessage] = []
 
@@ -79,6 +85,7 @@ class InMemoryAlertStore:
         quiet_start_hour: int = 22,
         quiet_end_hour: int = 6,
     ) -> PushSubscription:
+        """Create or replace an active push subscription for (user_id, endpoint)."""
         sub = PushSubscription(
             subscription_id=f"sub_{uuid.uuid4().hex[:10]}",
             user_id=user_id,
@@ -96,13 +103,13 @@ class InMemoryAlertStore:
         return sub
 
     def unsubscribe(self, *, user_id: str, endpoint: str) -> bool:
+        """Remove a push subscription for (user_id, endpoint) if present."""
         sub = self.subscriptions.pop((user_id, endpoint), None)
         return sub is not None
 
     def get_active_subscriptions(self, user_id: str) -> list[PushSubscription]:
-        return [
-            s for s in self.subscriptions.values() if s.user_id == user_id and s.active
-        ]
+        """Return all active push subscriptions owned by user_id."""
+        return [s for s in self.subscriptions.values() if s.user_id == user_id and s.active]
 
     def delete_user_data(self, user_id: str) -> None:
         """Remove all push subscriptions and alert history for a user."""
@@ -111,6 +118,7 @@ class InMemoryAlertStore:
         self.history = [m for m in self.history if m.user_id != user_id]
 
     def reset(self) -> None:
+        """Clear all subscriptions and alert history."""
         self.subscriptions.clear()
         self.history.clear()
 
@@ -122,14 +130,13 @@ class AlertScheduler:
     DEDUPE_WINDOW_MINUTES = 180
 
     def __init__(self, store: InMemoryAlertStore) -> None:
+        """Initialize scheduler bound to an InMemoryAlertStore."""
         self.store = store
 
     def _sent_today(self, user_id: str, now: datetime) -> int:
         day = now.date()
         return sum(
-            1
-            for m in self.store.history
-            if m.user_id == user_id and m.sent_at.date() == day
+            1 for m in self.store.history if m.user_id == user_id and m.sent_at.date() == day
         )
 
     def _is_duplicate(self, user_id: str, city: str, kind: str, now: datetime) -> bool:
@@ -141,6 +148,25 @@ class AlertScheduler:
             and m.sent_at >= cutoff
             for m in self.store.history
         )
+
+    def _can_send(
+        self,
+        sub: PushSubscription,
+        *,
+        user_id: str,
+        city: str,
+        kind: str,
+        ts: datetime,
+        check_quiet: bool,
+    ) -> bool:
+        """Check city match, quiet hours, daily cap, and 3-hour deduplication."""
+        if sub.city.lower() != city.lower():
+            return False
+        if check_quiet and is_quiet_hour(ts.hour, sub.quiet_start_hour, sub.quiet_end_hour):
+            return False
+        if self._sent_today(user_id, ts) >= self.MAX_PER_DAY:
+            return False
+        return not self._is_duplicate(user_id, city, kind, ts)
 
     def evaluate_threshold_alert(
         self,
@@ -155,18 +181,10 @@ class AlertScheduler:
         ts = now or datetime.now(UTC)
         sent: list[AlertMessage] = []
         for sub in self.store.get_active_subscriptions(user_id):
-            if sub.city.lower() != city.lower():
-                continue
-            threshold = derive_threshold_aqi(
-                sub.sensitivity_level, sub.custom_threshold_aqi
-            )
-            if aqi < threshold:
-                continue
-            if is_quiet_hour(ts.hour, sub.quiet_start_hour, sub.quiet_end_hour):
-                continue
-            if self._sent_today(user_id, ts) >= self.MAX_PER_DAY:
-                continue
-            if self._is_duplicate(user_id, city, "threshold", ts):
+            threshold = derive_threshold_aqi(sub.sensitivity_level, sub.custom_threshold_aqi)
+            if aqi < threshold or not self._can_send(
+                sub, user_id=user_id, city=city, kind="threshold", ts=ts, check_quiet=True
+            ):
                 continue
 
             msg = AlertMessage(
@@ -200,11 +218,14 @@ class AlertScheduler:
         ts = now or datetime.now(UTC)
         sent: list[AlertMessage] = []
         for sub in self.store.get_active_subscriptions(user_id):
-            if sub.city.lower() != city.lower():
-                continue
-            if self._sent_today(user_id, ts) >= self.MAX_PER_DAY:
-                continue
-            if self._is_duplicate(user_id, city, "morning_briefing", ts):
+            if not self._can_send(
+                sub,
+                user_id=user_id,
+                city=city,
+                kind="morning_briefing",
+                ts=ts,
+                check_quiet=False,
+            ):
                 continue
 
             msg = AlertMessage(

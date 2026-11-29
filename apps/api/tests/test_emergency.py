@@ -137,9 +137,7 @@ def test_every_lexicon_symptom_word_is_in_distress_cue_gate() -> None:
         "mudiyavillai",
     }
     missing = sorted(layer2_to_4_symptom_words - cue_set)
-    assert (
-        missing == []
-    ), f"Symptom words missing from HEALTH_OR_DISTRESS_CUES: {missing}"
+    assert missing == [], f"Symptom words missing from HEALTH_OR_DISTRESS_CUES: {missing}"
 
 
 def test_false_positive_traps_do_not_trigger_emergency() -> None:
@@ -157,14 +155,10 @@ def test_false_positive_traps_do_not_trigger_emergency() -> None:
 
 
 @pytest.mark.asyncio
-async def test_layer5_scripted_triage_emergency_non_emergency_malformed_and_timeout() -> (
-    None
-):
+async def test_layer5_scripted_triage_emergency_non_emergency_malformed_and_timeout() -> None:
     # 1. Scripted "emergency"
     em_llm = FakeLLMAdapter(
-        responses=[
-            LLMResponse(content='{"decision": "emergency", "reason": "acute distress"}')
-        ]
+        responses=[LLMResponse(content='{"decision": "emergency", "reason": "acute distress"}')]
     )
     res_em = await classify_triage_second_opinion(
         "I feel strangely unwell and my breathing feels off since the smog",
@@ -175,9 +169,7 @@ async def test_layer5_scripted_triage_emergency_non_emergency_malformed_and_time
 
     # 2. Scripted "non_emergency" -> still prepends 112 line on health cue
     non_em_llm = FakeLLMAdapter(
-        responses=[
-            LLMResponse(content='{"decision": "non_emergency", "reason": "mild"}')
-        ]
+        responses=[LLMResponse(content='{"decision": "non_emergency", "reason": "mild"}')]
     )
     res_non_em = await classify_triage_second_opinion(
         "My chest feels weird after jogging",
@@ -195,9 +187,7 @@ async def test_layer5_scripted_triage_emergency_non_emergency_malformed_and_time
         llm_adapter=bad_json_llm,
     )
     assert res_malformed.prepend_emergency_line is True
-    assert (
-        res_malformed.persistent_emergency_line == "If this is an emergency, call 112."
-    )
+    assert res_malformed.persistent_emergency_line == "If this is an emergency, call 112."
     assert res_malformed.layer_triggered == "layer6_conservative_default"
 
     # 4. Timeout -> conservative default (never silent allow)

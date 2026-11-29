@@ -1,3 +1,5 @@
+"""FastAPI routes for user consents, household profiles, data export, and cascading delete."""
+
 from typing import Annotated
 from uuid import UUID
 

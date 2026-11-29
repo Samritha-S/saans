@@ -1,3 +1,5 @@
+"""Versioned prompt loader and server-side calculator placeholder renderer."""
+
 from pathlib import Path
 
 from app.calculator.formulas import CalcResultStore, get_calc_store
@@ -22,11 +24,5 @@ def render_answer_with_calcs(
 ) -> str:
     """Substitute {{calc:ID}} placeholders from CalcResultStore (server-side)."""
     calc_store = store or get_calc_store()
-    # Build mapping for all known calc_ids in store
-    mapping: dict[str, str] = {}
-    for cid, res in calc_store._items.items():  # noqa: SLF001
-        if res.value is None:
-            mapping[cid] = res.label
-        else:
-            mapping[cid] = f"{res.value} {res.unit}"
+    mapping = calc_store.as_display_mapping()
     return substitute_calc_placeholders(answer_markdown, mapping)

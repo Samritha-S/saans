@@ -1,3 +1,5 @@
+"""FastAPI routes for anonymous device-secret sessions, JWT refresh, and optional login."""
+
 from functools import lru_cache
 from typing import Annotated
 from uuid import UUID

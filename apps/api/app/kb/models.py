@@ -1,3 +1,5 @@
+"""Pydantic models for knowledge base documents, chunks, and retrieved passages."""
+
 from typing import Literal
 
 from pydantic import BaseModel

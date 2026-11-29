@@ -1,3 +1,5 @@
+"""Post-LLM output validator enforcing numeric provenance, citations, and banned claims."""
+
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -82,6 +84,8 @@ _HEALTH_CLAIM_RE = re.compile(
     r"health|risk|protect|n95|mask|guideline|who|cpcb|symptom|cough|wheez)\b",
     re.I,
 )
+_EXPOSURE_CONTEXT_RE = re.compile(r"\bexposure\b", re.I)
+
 _BANNED_CONTENT_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     (
         "dosage_advice",
@@ -134,13 +138,12 @@ def _resolve_citation_token(
 
 
 def _extract_citation_ids(text: str) -> list[str]:
+    """Extract all inline citation token strings from text."""
     return [m.group(1) or m.group(2) for m in _CITATION_RE.finditer(text)]
 
 
-_EXPOSURE_CONTEXT_RE = re.compile(r"\bexposure\b", re.I)
-
-
 def _split_sentences(text: str) -> list[str]:
+    """Split text on sentence-ending punctuation."""
     return [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s.strip()]
 
 
@@ -149,14 +152,72 @@ def _normalize_citations(
     declared_map: dict[str, str],
     retrieved_passage_ids: set[str],
 ) -> str:
+    """Normalize valid inline citation markers to [^cN] format."""
+
     def _repl(match: re.Match[str]) -> str:
         raw_id = match.group(1) or match.group(2)
-        canonical, _ = _resolve_citation_token(
-            raw_id, declared_map, retrieved_passage_ids
-        )
+        canonical, _ = _resolve_citation_token(raw_id, declared_map, retrieved_passage_ids)
         return f"[^{canonical}]" if canonical else match.group(0)
 
     return _CITATION_RE.sub(_repl, text)
+
+
+def _check_numeric_provenance(
+    text: str, valid_calc_ids: set[str], context_numbers: set[str]
+) -> list[str]:
+    """Verify calc placeholders and raw numbers with units have valid provenance."""
+    reasons = [
+        f"unknown_calc_id:{cid}"
+        for cid in _PLACEHOLDER_RE.findall(text)
+        if cid not in valid_calc_ids
+    ]
+    for sentence in _split_sentences(text):
+        if _PLACEHOLDER_RE.search(sentence) and not _EXPOSURE_CONTEXT_RE.search(sentence):
+            reasons.extend(f"misplaced_calc:{cid}" for cid in _PLACEHOLDER_RE.findall(sentence))
+    reasons.extend(
+        f"unprovenanced_number:{num_str}"
+        for num_str in _NUM_WITH_UNIT_RE.findall(text)
+        if num_str not in context_numbers
+    )
+    return reasons
+
+
+def _sentence_has_valid_citation(
+    sentence: str, declared_map: dict[str, str], retrieved_passage_ids: set[str]
+) -> bool:
+    """Return True if sentence contains at least one valid retrieved KB citation."""
+    for cid in _extract_citation_ids(sentence):
+        canon, chunk = _resolve_citation_token(cid, declared_map, retrieved_passage_ids)
+        if canon and chunk:
+            return True
+    return False
+
+
+def _check_citation_integrity(
+    text: str,
+    declared_map: dict[str, str],
+    retrieved_passage_ids: set[str],
+) -> list[str]:
+    """Verify every inline citation resolves and every health claim sentence is cited."""
+    reasons: list[str] = []
+    valid_cits: list[str] = []
+    for cid in _extract_citation_ids(text):
+        canonical, chunk_id = _resolve_citation_token(cid, declared_map, retrieved_passage_ids)
+        if not canonical or not chunk_id:
+            reasons.append(f"invalid_citation:{cid}")
+        else:
+            valid_cits.append(canonical)
+
+    if _HEALTH_CLAIM_RE.search(text):
+        sentences = _split_sentences(text) or [text]
+        has_uncited_health = any(
+            _HEALTH_CLAIM_RE.search(s)
+            and not _sentence_has_valid_citation(s, declared_map, retrieved_passage_ids)
+            for s in sentences
+        )
+        if has_uncited_health or not valid_cits:
+            reasons.append("missing_citation_for_health_claim")
+    return reasons
 
 
 def validate_output(
@@ -168,76 +229,21 @@ def validate_output(
     expected_language: str = "en",
 ) -> ValidationResult:
     """Validate LLM draft for numeric provenance, citations, banned content, and language."""
-    reasons: list[str] = []
     text = draft.answer_markdown
-
-    # 1. Banned content check (dosage, diagnosis, stopping treatment)
-    for label, pattern in _BANNED_CONTENT_PATTERNS:
-        if pattern.search(text):
-            reasons.append(f"banned_content:{label}")
-
-    # 2. Numeric provenance: placeholders must resolve to valid_calc_ids,
-    #    and any raw number+unit must be in context_numbers (e.g. current AQI / 2-hr window).
-    for calc_id in _PLACEHOLDER_RE.findall(text):
-        if calc_id not in valid_calc_ids:
-            reasons.append(f"unknown_calc_id:{calc_id}")
-
-    # A calculator value may only appear in a sentence about exposure, so it can
-    # never be attached to an unrelated figure (particle size, deaths, years).
-    for sentence in _split_sentences(text):
-        if _PLACEHOLDER_RE.search(sentence) and not _EXPOSURE_CONTEXT_RE.search(
-            sentence
-        ):
-            for calc_id in _PLACEHOLDER_RE.findall(sentence):
-                reasons.append(f"misplaced_calc:{calc_id}")
-
-    for num_str in _NUM_WITH_UNIT_RE.findall(text):
-        if num_str not in context_numbers:
-            reasons.append(f"unprovenanced_number:{num_str}")
-
-    # 3. Citation presence & mapping for health/guideline claims
-    used_cits = _extract_citation_ids(text)
     declared_map = {c.get("id", ""): c.get("kb_chunk_id", "") for c in draft.citations}
-    valid_cits: list[str] = []
-    for cid in used_cits:
-        canonical, chunk_id = _resolve_citation_token(
-            cid, declared_map, retrieved_passage_ids
-        )
-        if not canonical or not chunk_id:
-            reasons.append(f"invalid_citation:{cid}")
-        else:
-            valid_cits.append(canonical)
 
-    if _HEALTH_CLAIM_RE.search(text):
-        sentences = _split_sentences(text)
-        has_uncited_health_sentence = False
-        for sentence in sentences or [text]:
-            if _HEALTH_CLAIM_RE.search(sentence):
-                s_cits = _extract_citation_ids(sentence)
-                s_valid = [
-                    canon
-                    for cid in s_cits
-                    for canon, chunk in [
-                        _resolve_citation_token(
-                            cid, declared_map, retrieved_passage_ids
-                        )
-                    ]
-                    if canon and chunk
-                ]
-                if not s_valid:
-                    has_uncited_health_sentence = True
-                    break
-        if has_uncited_health_sentence or not valid_cits:
-            reasons.append("missing_citation_for_health_claim")
-
-    # 4. Language match
+    reasons: list[str] = [
+        f"banned_content:{label}"
+        for label, pattern in _BANNED_CONTENT_PATTERNS
+        if pattern.search(text)
+    ]
+    reasons.extend(_check_numeric_provenance(text, valid_calc_ids, context_numbers))
+    reasons.extend(_check_citation_integrity(text, declared_map, retrieved_passage_ids))
     if draft.language != expected_language:
         reasons.append(f"language_mismatch:{draft.language}!={expected_language}")
 
     normalized_text = (
-        _normalize_citations(text, declared_map, retrieved_passage_ids)
-        if not reasons
-        else None
+        _normalize_citations(text, declared_map, retrieved_passage_ids) if not reasons else None
     )
     return ValidationResult(
         valid=len(reasons) == 0,
@@ -245,6 +251,27 @@ def validate_output(
         final_text=normalized_text,
         used_fallback=False,
     )
+
+
+def _should_keep_sentence(
+    sentence: str,
+    declared_map: dict[str, str],
+    retrieved_passage_ids: set[str],
+) -> tuple[bool, bool]:
+    """Return (keep_sentence, has_valid_citation) when pruning unsupported sentences."""
+    if _PLACEHOLDER_RE.search(sentence) and not _EXPOSURE_CONTEXT_RE.search(sentence):
+        return False, False
+    resolved = [
+        _resolve_citation_token(cid, declared_map, retrieved_passage_ids)
+        for cid in _extract_citation_ids(sentence)
+    ]
+    has_valid = any(canon and chunk for canon, chunk in resolved)
+    has_invalid = any(canon is None for canon, _ in resolved)
+    if has_invalid and not has_valid:
+        return False, False
+    if _HEALTH_CLAIM_RE.search(sentence) and not has_valid:
+        return False, False
+    return True, has_valid
 
 
 def _prune_unsupported_sentences(
@@ -262,23 +289,10 @@ def _prune_unsupported_sentences(
     has_supported_citation = False
 
     for sentence in sentences:
-        if _PLACEHOLDER_RE.search(sentence) and not _EXPOSURE_CONTEXT_RE.search(
-            sentence
-        ):
+        keep, has_valid = _should_keep_sentence(sentence, declared_map, retrieved_passage_ids)
+        if not keep:
             continue
-        cids = _extract_citation_ids(sentence)
-        resolved = [
-            _resolve_citation_token(cid, declared_map, retrieved_passage_ids)
-            for cid in cids
-        ]
-        valid_in_sentence = [canon for canon, chunk in resolved if canon and chunk]
-        has_invalid_in_sentence = any(canon is None for canon, _ in resolved)
-
-        if has_invalid_in_sentence and not valid_in_sentence:
-            continue
-        if _HEALTH_CLAIM_RE.search(sentence) and not valid_in_sentence:
-            continue
-        if valid_in_sentence:
+        if has_valid:
             has_supported_citation = True
         kept.append(_normalize_citations(sentence, declared_map, retrieved_passage_ids))
 
@@ -289,6 +303,52 @@ def _prune_unsupported_sentences(
         citations=draft.citations,
         impact_refs=draft.impact_refs,
         language=draft.language,
+    )
+
+
+def _is_prunable_failure(reasons: list[str]) -> bool:
+    """Return True if all failure reasons are citation or misplaced-calc issues."""
+    return all(
+        r == "missing_citation_for_health_claim"
+        or r.startswith(("invalid_citation:", "misplaced_calc:"))
+        for r in reasons
+    )
+
+
+def _try_pruned_validation(
+    draft: DraftAnswer,
+    *,
+    valid_calc_ids: set[str],
+    context_numbers: set[str],
+    retrieved_passage_ids: set[str],
+    expected_language: str,
+) -> ValidationResult | None:
+    """Prune unsupported sentences and return valid ValidationResult if pruning succeeds."""
+    pruned_draft = _prune_unsupported_sentences(draft, retrieved_passage_ids=retrieved_passage_ids)
+    if pruned_draft is None:
+        return None
+    pruned_res = validate_output(
+        pruned_draft,
+        valid_calc_ids=valid_calc_ids,
+        context_numbers=context_numbers,
+        retrieved_passage_ids=retrieved_passage_ids,
+        expected_language=expected_language,
+    )
+    return pruned_res if pruned_res.valid else None
+
+
+def _record_fallback(reasons: list[str], fallback_category: str) -> ValidationResult:
+    """Record guardrail fallback event and return fallback ValidationResult."""
+    get_guardrail_logger().record(
+        trigger_type="output_validator_fallback",
+        reason=",".join(reasons),
+        anonymized_context=f"fallback={fallback_category}",
+    )
+    return ValidationResult(
+        valid=False,
+        reasons=reasons,
+        final_text=get_fallback_template(fallback_category),
+        used_fallback=True,
     )
 
 
@@ -303,60 +363,24 @@ def validate_with_retry_or_fallback(
     fallback_category: str = "no_verified_guidance",
 ) -> ValidationResult:
     """Validate draft; retry once with feedback on failure, else return safe fallback."""
-    first = validate_output(
-        draft,
-        valid_calc_ids=valid_calc_ids,
-        context_numbers=context_numbers,
-        retrieved_passage_ids=retrieved_passage_ids,
-        expected_language=expected_language,
-    )
+    kwargs: dict[str, Any] = {
+        "valid_calc_ids": valid_calc_ids,
+        "context_numbers": context_numbers,
+        "retrieved_passage_ids": retrieved_passage_ids,
+        "expected_language": expected_language,
+    }
+    first = validate_output(draft, **kwargs)
     if first.valid:
         return first
-
-    only_citation_issues = all(
-        r == "missing_citation_for_health_claim"
-        or r.startswith("invalid_citation:")
-        or r.startswith("misplaced_calc:")
-        for r in first.reasons
-    )
-    if only_citation_issues:
-        pruned_draft = _prune_unsupported_sentences(
-            draft, retrieved_passage_ids=retrieved_passage_ids
-        )
-        if pruned_draft is not None:
-            pruned_res = validate_output(
-                pruned_draft,
-                valid_calc_ids=valid_calc_ids,
-                context_numbers=context_numbers,
-                retrieved_passage_ids=retrieved_passage_ids,
-                expected_language=expected_language,
-            )
-            if pruned_res.valid:
-                return pruned_res
-
+    if _is_prunable_failure(first.reasons):
+        pruned = _try_pruned_validation(draft, **kwargs)
+        if pruned is not None:
+            return pruned
     if regenerate_fn is not None:
-        retried = regenerate_fn(first.reasons)
-        second = validate_output(
-            retried,
-            valid_calc_ids=valid_calc_ids,
-            context_numbers=context_numbers,
-            retrieved_passage_ids=retrieved_passage_ids,
-            expected_language=expected_language,
-        )
+        second = validate_output(regenerate_fn(first.reasons), **kwargs)
         if second.valid:
             return second
-
-    get_guardrail_logger().record(
-        trigger_type="output_validator_fallback",
-        reason=",".join(first.reasons),
-        anonymized_context=f"fallback={fallback_category}",
-    )
-    return ValidationResult(
-        valid=False,
-        reasons=first.reasons,
-        final_text=get_fallback_template(fallback_category),
-        used_fallback=True,
-    )
+    return _record_fallback(first.reasons, fallback_category)
 
 
 def substitute_calc_placeholders(text: str, calc_values: dict[str, str]) -> str:

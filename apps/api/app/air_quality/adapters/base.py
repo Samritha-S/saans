@@ -1,3 +1,5 @@
+"""Base protocol interfaces for air quality and weather forecast adapters."""
+
 from typing import Protocol
 
 from app.air_quality.schemas import CanonicalReading, ForecastHour

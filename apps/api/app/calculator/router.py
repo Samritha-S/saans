@@ -1,4 +1,6 @@
-from typing import Annotated
+"""FastAPI routes for daily exposure impact, purifier sizing, weekly summaries, and assumptions."""
+
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -22,6 +24,8 @@ from app.calculator.models import (
 router = APIRouter(prefix="/v1/impact", tags=["impact"])
 summary_router = APIRouter(prefix="/v1/summary", tags=["summary"])
 
+HOURS_PER_DAY = 24
+
 
 class WeeklySummaryResponse(BaseModel):
     """Non-sensitive shareable weekly summary (8.5)."""
@@ -36,6 +40,37 @@ class WeeklySummaryResponse(BaseModel):
     share_text: str
 
 
+def _make_day_segments(
+    outdoor_pm25: float,
+    indoor_pm25: float,
+    outdoor_hours: float,
+    outdoor_activity: Literal["rest", "light", "exercise"],
+) -> list[MicroenvironmentSegment]:
+    """Build 24-hour outdoor + indoor microenvironment segment pair."""
+    return [
+        MicroenvironmentSegment(
+            name="outdoor",
+            pm25=outdoor_pm25,
+            hours=outdoor_hours,
+            activity=outdoor_activity,
+        ),
+        MicroenvironmentSegment(
+            name="indoor",
+            pm25=indoor_pm25,
+            hours=float(HOURS_PER_DAY) - outdoor_hours,
+            activity="rest",
+        ),
+    ]
+
+
+def _make_hourly_series(
+    outdoor_pm25: float, indoor_pm25: float, outdoor_hours: float
+) -> list[float]:
+    """Expand outdoor/indoor concentrations into a 24-element hourly list."""
+    out_count = round(outdoor_hours)
+    return [outdoor_pm25] * out_count + [indoor_pm25] * (HOURS_PER_DAY - out_count)
+
+
 @router.get("/daily", response_model=DailyImpactResponse)
 async def get_daily_impact(
     outdoor_pm25: float = Query(default=150.0, ge=0),
@@ -44,34 +79,10 @@ async def get_daily_impact(
     outdoor_hours_plan: float = Query(default=0.5, ge=0, le=24),
 ) -> DailyImpactResponse:
     """Compute daily exposure (baseline vs plan), cigarette equivalent, and hours avoided."""
-    baseline_segs = [
-        MicroenvironmentSegment(
-            name="outdoor",
-            pm25=outdoor_pm25,
-            hours=outdoor_hours_baseline,
-            activity="exercise",
-        ),
-        MicroenvironmentSegment(
-            name="indoor",
-            pm25=indoor_pm25,
-            hours=24.0 - outdoor_hours_baseline,
-            activity="rest",
-        ),
-    ]
-    plan_segs = [
-        MicroenvironmentSegment(
-            name="outdoor",
-            pm25=outdoor_pm25,
-            hours=outdoor_hours_plan,
-            activity="light",
-        ),
-        MicroenvironmentSegment(
-            name="indoor",
-            pm25=indoor_pm25,
-            hours=24.0 - outdoor_hours_plan,
-            activity="rest",
-        ),
-    ]
+    baseline_segs = _make_day_segments(
+        outdoor_pm25, indoor_pm25, outdoor_hours_baseline, "exercise"
+    )
+    plan_segs = _make_day_segments(outdoor_pm25, indoor_pm25, outdoor_hours_plan, "light")
 
     exp_base = calc_time_weighted_exposure(
         baseline_segs,
@@ -85,16 +96,9 @@ async def get_daily_impact(
     )
     plan_avg = float(exp_plan.metadata.get("avg_pm25", indoor_pm25))
     cig = calc_cigarette_equivalent(avg_pm25_24h=plan_avg)
-
-    # Approximate hourly series for baseline vs plan
-    base_hours = [outdoor_pm25] * round(outdoor_hours_baseline) + [indoor_pm25] * (
-        24 - round(outdoor_hours_baseline)
-    )
-    plan_hours = [outdoor_pm25] * round(outdoor_hours_plan) + [indoor_pm25] * (
-        24 - round(outdoor_hours_plan)
-    )
     avoided = calc_time_above_guideline_avoided(
-        baseline_pm25_hours=base_hours, plan_pm25_hours=plan_hours
+        baseline_pm25_hours=_make_hourly_series(outdoor_pm25, indoor_pm25, outdoor_hours_baseline),
+        plan_pm25_hours=_make_hourly_series(outdoor_pm25, indoor_pm25, outdoor_hours_plan),
     )
 
     return DailyImpactResponse(
@@ -125,9 +129,7 @@ async def get_weekly_summary(
     score_val = round(score.value or 0.0)
     is_default_or_low = uses_default_hours or score.confidence == "low"
     routine_note = (
-        "Estimate based on a default routine, not your actual day."
-        if is_default_or_low
-        else None
+        "Estimate based on a default routine, not your actual day." if is_default_or_low else None
     )
     share_text = (
         f"Saans Weekly Summary ({city}): completed {completed}/{actions_total} "
@@ -172,9 +174,7 @@ async def get_purifier_suitability(
     room_volume_m3: float = Query(..., gt=0, le=1000),
 ) -> CalcResult:
     """Evaluate purifier ACH against the AHAM room-size rating basis (not a health claim)."""
-    return calc_purifier_suitability(
-        cadr=cadr, room_volume_m3=room_volume_m3, store=store
-    )
+    return calc_purifier_suitability(cadr=cadr, room_volume_m3=room_volume_m3, store=store)
 
 
 @router.get("/calc/{calc_id}", response_model=CalcResult)
@@ -185,7 +185,5 @@ async def get_calc_assumptions(
     """Retrieve stored calculation result and assumptions panel data by calc_id."""
     res = store.get(calc_id)
     if res is None:
-        raise HTTPException(
-            status_code=404, detail=f"Calculation '{calc_id}' not found."
-        )
+        raise HTTPException(status_code=404, detail=f"Calculation '{calc_id}' not found.")
     return res
