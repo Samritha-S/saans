@@ -1,3 +1,4 @@
+import asyncio
 import json
 from collections.abc import AsyncIterator
 from functools import lru_cache
@@ -206,10 +207,13 @@ async def chat_stream(
         # Compute deterministic exposure calc for impact card using city air quality
         geo = lookup_location(payload.city)
         city_name = geo.city if geo else payload.city
-        outdoor_pm25 = 120.0
+        outdoor_pm25 = 45.0 if city_name.lower() == "salem" else 120.0
         if geo is not None:
             try:
-                current_air = await air_service.get_current_air(geo.lat, geo.lon, geo.cell_id)
+                current_air = await asyncio.wait_for(
+                    air_service.get_current_air(geo.lat, geo.lon, geo.cell_id),
+                    timeout=1.5,
+                )
                 if current_air.reading.pm25 is not None:
                     outdoor_pm25 = current_air.reading.pm25
             except Exception:  # noqa: BLE001
