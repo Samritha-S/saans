@@ -2,9 +2,9 @@
 
 ## Where the Device Secret Is Stored
 
-AirWise stores the anonymous session credentials in **one** `localStorage` key defined in `apps/web/src/api/client.ts`:
+Saans stores the anonymous session credentials in **one** `localStorage` key defined in `apps/web/src/api/client.ts` (with one-time migration from `airwise_device_session` via `migrateLegacyStorage()`):
 
-- Key: `airwise_device_session`
+- Key: `saans_device_session`
 - Value: JSON `{ "user_id": "<uuid>", "device_secret": "<random-32B-token>", "access_token": "<short-lived-jwt>" }`
 
 Tokens and `device_secret` values are **never** logged to `console` or analytics.
@@ -13,7 +13,7 @@ Tokens and `device_secret` values are **never** logged to `console` or analytics
 
 1. On first authenticated action (profile/consent/export/delete), the client calls `POST /v1/auth/anonymous`.
 2. When a request returns `401 Unauthorized` (after the 60-minute JWT expires), the client calls `POST /v1/auth/refresh` with `{ user_id, device_secret }` to mint a fresh short-lived JWT and retries the request once.
-3. On `DELETE /v1/profile`, the server deletes the user and revokes `device_secret_hash`, and the client clears `airwise_device_session`.
+3. On `DELETE /v1/profile`, the server deletes the user and revokes `device_secret_hash`, and the client clears `saans_device_session`.
 
 ## XSS Tradeoff
 

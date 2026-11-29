@@ -1,4 +1,4 @@
-import type { CurrentAirData, DailyImpactSummary, ForecastData } from '../types/airwise';
+import type { CurrentAirData, DailyImpactSummary, ForecastData } from '../types/saans';
 
 export const CITY_PRESETS: Record<string, { city: string; pincode: string }> = {
   Delhi: { city: 'Delhi', pincode: '110001' },

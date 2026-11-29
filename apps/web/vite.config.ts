@@ -16,7 +16,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@airwise/shared': path.resolve(__dirname, '../../packages/shared/src/index.ts'),
+      '@saans/shared': path.resolve(__dirname, '../../packages/shared/src/index.ts'),
     },
   },
   server: {

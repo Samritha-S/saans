@@ -1,7 +1,9 @@
-import type { CurrentAirData, ForecastData } from '../types/airwise';
+import type { CurrentAirData, ForecastData } from '../types/saans';
+import { migrateLegacyStorage } from '../utils/storage';
 
 // Single documented storage location for anonymous device-secret continuity (see docs/client-auth.md)
-export const DEVICE_SESSION_STORAGE_KEY = 'airwise_device_session';
+export const DEVICE_SESSION_STORAGE_KEY = 'saans_device_session';
+migrateLegacyStorage();
 
 export interface DeviceSession {
   user_id: string;

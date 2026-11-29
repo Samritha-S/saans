@@ -11,7 +11,7 @@ import { OnboardingFlow } from './components/OnboardingFlow';
 import { PlanScreen } from './components/PlanScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 import { FIXTURE_AIR, makeFixtureForecast } from './data/fixtures';
-import type { OnboardingProfile } from './types/airwise';
+import type { OnboardingProfile } from './types/saans';
 
 async function expectNoAxeViolations(container: HTMLElement) {
   const results = await axe.run(container, {
@@ -123,7 +123,7 @@ describe('Accessibility and Offline PWA', () => {
 
   it('shows offline banner with cached data age and disables chat when offline', async () => {
     localStorage.setItem(
-      'airwise_cached_air',
+      'saans_cached_air',
       JSON.stringify({
         data: FIXTURE_AIR.Delhi,
         cachedAt: Date.now() - 5 * 60_000,

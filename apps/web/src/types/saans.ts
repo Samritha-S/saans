@@ -1,4 +1,4 @@
-import type { ConfidenceLevel, NaqiCategory, SensitivityLevel } from '@airwise/shared';
+import type { ConfidenceLevel, NaqiCategory, SensitivityLevel } from '@saans/shared';
 
 export type AgeBand = '0-5' | '6-12' | '13-17' | '18-59' | '60+';
 export type BudgetBand = 'free' | 'low' | 'medium';

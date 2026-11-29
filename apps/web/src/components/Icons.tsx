@@ -1,4 +1,4 @@
-import type { NaqiCategory } from '@airwise/shared';
+import type { NaqiCategory } from '@saans/shared';
 
 interface IconProps {
   size?: number;

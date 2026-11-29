@@ -16,7 +16,7 @@
     "noUnusedParameters": true,
     "baseUrl": ".",
     "paths": {
-      "@airwise/shared": ["../../packages/shared/src/index.ts"]
+      "@saans/shared": ["../../packages/shared/src/index.ts"]
     }
   },
   "include": ["src"],

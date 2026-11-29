@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CITY_PRESETS } from '../data/fixtures';
 import { t } from '../i18n';
-import type { AgeBand, BudgetBand, OnboardingProfile } from '../types/airwise';
+import type { AgeBand, BudgetBand, OnboardingProfile } from '../types/saans';
 import { aqiCategoryFromValue, verdictForCategory } from '../utils/ist';
 
 type TextSize = 'normal' | 'large' | 'xlarge';

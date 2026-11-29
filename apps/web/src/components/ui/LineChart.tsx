@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import type { ForecastHourPoint } from '../../types/airwise';
+import type { ForecastHourPoint } from '../../types/saans';
 import { formatHourIST, formatTimeIST } from '../../utils/ist';
 
 interface LineChartProps {

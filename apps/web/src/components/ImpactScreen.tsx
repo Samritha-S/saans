@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fetchWeeklySummary, type ApiDailyImpact, type ApiWeeklySummary } from '../api/client';
-import type { ForecastData } from '../types/airwise';
+import type { ForecastData } from '../types/saans';
 import { cleanCopy } from '../utils/copy';
 import { AirDayRibbon } from './ui/AirDayRibbon';
 import { ConfidenceText } from './ui/ConfidenceText';

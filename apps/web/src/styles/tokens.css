@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 :root {
-  /* AirWise Design Tokens (ui-design.md §5.3 & §14) — zero purple, zero gradients, zero shadows */
+  /* Saans Design Tokens (ui-design.md §5.3 & §14) — zero purple, zero gradients, zero shadows */
   --paper: #f7f3ea;
   --paper-2: #efe9db;
   --ink: #10302e;

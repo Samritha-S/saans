@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { NaqiCategory } from '@airwise/shared';
+import type { NaqiCategory } from '@saans/shared';
 import { aqiFieldTokens } from '../../utils/ist';
 import { AqiMarker } from '../Icons';
 

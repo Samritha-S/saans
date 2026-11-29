@@ -8,7 +8,7 @@ import {
   type ApiCommunityGroup,
 } from '../api/client';
 
-export const COMMUNITY_CODE_KEY = 'airwise_community_code';
+export const COMMUNITY_CODE_KEY = 'saans_community_code';
 
 interface CommunityScreenProps {
   city: string;

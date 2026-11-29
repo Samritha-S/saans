@@ -1,4 +1,4 @@
-import type { NaqiCategory } from '@airwise/shared';
+import type { NaqiCategory } from '@saans/shared';
 
 const TIME_IST_FORMATTER = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',

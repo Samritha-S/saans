@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { fetchPurifierSuitability, type ApiCalcResult } from '../api/client';
-import type { BudgetBand } from '../types/airwise';
+import type { BudgetBand } from '../types/saans';
 import { Expander } from './ui/Expander';
 
-const MANUAL_INDOOR_KEY = 'airwise_manual_indoor_pm25';
+const MANUAL_INDOOR_KEY = 'saans_manual_indoor_pm25';
 
 interface ManualReading {
   pm25: number;

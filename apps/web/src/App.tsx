@@ -13,8 +13,9 @@ import { TodayScreen } from './components/TodayScreen';
 import { OfflineLine } from './components/ui/OfflineLine';
 import { FIXTURE_AIR, FIXTURE_DAILY_IMPACT, makeFixtureForecast } from './data/fixtures';
 import { t } from './i18n';
-import type { CurrentAirData, ForecastData, OnboardingProfile } from './types/airwise';
+import type { CurrentAirData, ForecastData, OnboardingProfile } from './types/saans';
 import { formatTimeIST, formatWindowRangeIST } from './utils/ist';
+import { migrateLegacyStorage } from './utils/storage';
 
 const PlanScreen = lazy(() =>
   import('./components/PlanScreen').then((m) => ({ default: m.PlanScreen })),
@@ -41,11 +42,13 @@ const CommunityScreen = lazy(() =>
   import('./components/CommunityScreen').then((m) => ({ default: m.CommunityScreen })),
 );
 
-const CACHED_AIR_KEY = 'airwise_cached_air';
-const CACHED_PLAN_KEY = 'airwise_cached_plan';
-const LOCAL_PROFILE_KEY = 'airwise_local_profile';
-const SETUP_DONE_KEY = 'airwise_setup_done';
-const PREFS_KEY = 'airwise_prefs';
+const CACHED_AIR_KEY = 'saans_cached_air';
+const CACHED_PLAN_KEY = 'saans_cached_plan';
+const LOCAL_PROFILE_KEY = 'saans_local_profile';
+const SETUP_DONE_KEY = 'saans_setup_done';
+const PREFS_KEY = 'saans_prefs';
+
+migrateLegacyStorage();
 
 type PrimaryTab = 'today' | 'plan' | 'ask' | 'impact' | 'more';
 type SubView = PrimaryTab | 'indoor' | 'onboarding' | 'settings' | 'community';
@@ -511,7 +514,7 @@ export function App() {
                         localStorage.removeItem(LOCAL_PROFILE_KEY);
                         localStorage.removeItem(SETUP_DONE_KEY);
                         localStorage.removeItem(PREFS_KEY);
-                        localStorage.removeItem('airwise_community_code');
+                        localStorage.removeItem('saans_community_code');
                       } catch {
                         // Ignore
                       }

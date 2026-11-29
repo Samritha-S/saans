@@ -1,5 +1,5 @@
 import type { ApiDailyPlan, ApiPlanAction } from '../api/client';
-import type { ForecastData } from '../types/airwise';
+import type { ForecastData } from '../types/saans';
 import { cleanCopy } from '../utils/copy';
 import { formatTimeIST, formatWindowRangeIST } from '../utils/ist';
 import { AirDayRibbon } from './ui/AirDayRibbon';

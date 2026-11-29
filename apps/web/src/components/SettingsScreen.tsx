@@ -5,7 +5,7 @@ import {
   recordConsent,
   updateRemoteProfile,
 } from '../api/client';
-import type { OnboardingProfile } from '../types/airwise';
+import type { OnboardingProfile } from '../types/saans';
 
 interface SettingsScreenProps {
   profile: OnboardingProfile;
@@ -118,9 +118,9 @@ export function SettingsScreen({
       // Clear local session even if server unreachable
     }
     try {
-      localStorage.removeItem('airwise_cached_air');
-      localStorage.removeItem('airwise_cached_plan');
-      localStorage.removeItem('airwise_manual_indoor_pm25');
+      localStorage.removeItem('saans_cached_air');
+      localStorage.removeItem('saans_cached_plan');
+      localStorage.removeItem('saans_manual_indoor_pm25');
     } catch {
       // Ignore storage errors
     }

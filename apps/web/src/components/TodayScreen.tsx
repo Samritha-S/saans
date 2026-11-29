@@ -1,6 +1,6 @@
 import { Suspense, lazy, memo, useMemo } from 'react';
 import type { ApiDailyPlan } from '../api/client';
-import type { CurrentAirData, DailyImpactSummary, ForecastData } from '../types/airwise';
+import type { CurrentAirData, DailyImpactSummary, ForecastData } from '../types/saans';
 import { cleanCopy } from '../utils/copy';
 import { formatTimeIST, formatWindowRangeIST, verdictForCategory } from '../utils/ist';
 import { AirDayRibbon } from './ui/AirDayRibbon';
