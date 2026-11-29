@@ -133,9 +133,9 @@ def _resolve_coordinates(
 
 def _pair_avg_pm25(pair: tuple[ForecastHour, ForecastHour]) -> float:
     """Return average PM2.5 for a consecutive 2-hour forecast pair."""
-    assert pair[0].pm25_forecast is not None
-    assert pair[1].pm25_forecast is not None
-    return round((pair[0].pm25_forecast + pair[1].pm25_forecast) / 2.0, 2)
+    first_pm = pair[0].pm25_forecast or 0.0
+    second_pm = pair[1].pm25_forecast or 0.0
+    return round((first_pm + second_pm) / 2.0, 2)
 
 
 def compute_best_worst_windows(

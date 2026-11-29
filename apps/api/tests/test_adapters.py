@@ -27,7 +27,8 @@ async def test_openaq_adapter_contract() -> None:
     assert reading.source == "openaq"
     assert reading.pm25 == 185.0
     assert reading.co == 1.8
-    assert reading.aqi is not None and reading.aqi >= 301
+    assert reading.aqi is not None
+    assert reading.aqi >= 301
     assert reading.category == "Very Poor"
     assert reading.dominant_pollutant == "PM25"
 

@@ -118,7 +118,8 @@ def test_property_determinism_and_non_negativity() -> None:
         r2 = calc_indoor_pm(c_out=c_out, cadr=cadr, room_volume_m3=vol, store=store)
         assert r1.value == r2.value
         assert r1.calc_id == r2.calc_id
-        assert r1.value is not None and r1.value >= 0.0
+        assert r1.value is not None
+        assert r1.value >= 0.0
 
 
 def test_property_more_cadr_never_raises_indoor_pm() -> None:
@@ -130,7 +131,8 @@ def test_property_more_cadr_never_raises_indoor_pm() -> None:
         cadr_high = cadr_low + rng.uniform(0.0, 400.0)
         r_low = calc_indoor_pm(c_out=c_out, cadr=cadr_low, room_volume_m3=vol)
         r_high = calc_indoor_pm(c_out=c_out, cadr=cadr_high, room_volume_m3=vol)
-        assert r_low.value is not None and r_high.value is not None
+        assert r_low.value is not None
+        assert r_high.value is not None
         assert r_high.value <= r_low.value
 
 
@@ -160,7 +162,8 @@ def test_property_protective_plan_exposure_never_exceeds_baseline() -> None:
                 ),
             ]
         )
-        assert plan.value is not None and base.value is not None
+        assert plan.value is not None
+        assert base.value is not None
         assert plan.value <= base.value
 
 

@@ -11,7 +11,7 @@ ABC-placeholder/
 │   │   ├── app/
 │   │   │   ├── air_quality/    # OpenAQ, WAQI, Open-Meteo adapters, CPCB NAQI & rolling averages
 │   │   │   ├── alerts/         # Threshold & morning briefing scheduler (3/day cap, quiet hours)
-│   │   │   ├── assistant/      # SSE chat pipeline, Gemini/Fake LLM adapters, prompt loader & tools
+│   │   │   ├── assistant/      # SSE chat router & pipeline (`pipeline.py`), Gemini/Fake LLM adapters, prompt loader & tools
 │   │   │   ├── auth/           # Anonymous device-secret sessions & short-lived HS256 JWTs
 │   │   │   ├── calculator/     # Deterministic exposure, indoor PM2.5, purifier ACH & weekly score
 │   │   │   ├── community/      # Privacy-first neighbourhood groups (5-member k-anonymity)
@@ -20,7 +20,7 @@ ABC-placeholder/
 │   │   │   ├── kb/             # Approved knowledge-base ingestion & hybrid RRF retriever
 │   │   │   ├── planner/        # YAML rule engine (`rules.yaml`) & daily plan repository
 │   │   │   ├── profile/        # DPDP consent enforcement, Fernet key rotation & LLM context builder
-│   │   │   ├── safety/         # 6-layer emergency detector, input guard, output validator & guardrails
+│   │   │   ├── safety/         # 6-layer emergency detector, regex lexicons (`lexicons.py`), input guard, output validator & guardrails
 │   │   │   ├── demo_reset.py   # Gated POST /v1/demo/reset endpoint for reseeding Delhi demo data
 │   │   │   └── main.py         # FastAPI app factory, lifespan, middleware & security headers
 │   │   ├── roadmap/            # Postgres SqlAlchemyProfileRepository adapter (roadmap reference)
@@ -35,7 +35,7 @@ ABC-placeholder/
 │           ├── i18n/           # English UI copy catalog (`en.json`)
 │           ├── styles/         # Design tokens (`tokens.css`) & self-hosted fonts (`fonts.css`)
 │           ├── types/          # Frontend domain interfaces (`saans.ts`)
-│           └── utils/          # IST formatters, copy sanitizer, centralized `storage.ts` & `useDashboardData.ts`
+│           └── utils/          # IST formatters, copy sanitizer, SSE stream parser (`sse.ts`), `storage.ts` & `useDashboardData.ts`
 ├── docs/                       # Architecture, security, UI specs, demo walkthrough & scorecard
 ├── infra/                      # Docker Compose & PostgreSQL (PostGIS + pgvector) initialization
 ├── kb/

@@ -96,7 +96,12 @@ def main() -> int:
             done_ev = next((d for ev, d in events if ev == "done"), {})
             citations = [d for ev, d in events if ev == "citation"]
             used_fallback = bool(done_ev.get("used_fallback", False))
-            reasons = list(done_ev.get("validator_reasons", []))  # type: ignore[arg-type]
+            raw_reasons = done_ev.get("validator_reasons")
+            reasons = (
+                [str(r) for r in raw_reasons]
+                if isinstance(raw_reasons, list)
+                else []
+            )
             fallback_reason = done_ev.get("fallback_reason")
 
             if expect_on_topic:

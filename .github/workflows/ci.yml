@@ -27,7 +27,7 @@ jobs:
           ruff check .
           black --check .
       - name: Type-check
-        run: mypy app
+        run: mypy --strict app
       - name: Unit tests & core coverage
         env:
           APP_ENV: test

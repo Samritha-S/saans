@@ -92,7 +92,8 @@ def test_encryption_supports_key_id_rotation(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setenv("PROFILE_ENCRYPTION_KEYS_JSON", "")
     get_settings.cache_clear()
     ct_k1 = encrypt_bool(True)
-    assert ct_k1 is not None and ct_k1.startswith("k1:")
+    assert ct_k1 is not None
+    assert ct_k1.startswith("k1:")
 
     monkeypatch.setenv("PROFILE_ENCRYPTION_KEY", key2)
     monkeypatch.setenv("PROFILE_ENCRYPTION_KEY_ID", "k2")
@@ -100,7 +101,8 @@ def test_encryption_supports_key_id_rotation(monkeypatch: pytest.MonkeyPatch) ->
     get_settings.cache_clear()
 
     ct_k2 = encrypt_bool(False)
-    assert ct_k2 is not None and ct_k2.startswith("k2:")
+    assert ct_k2 is not None
+    assert ct_k2.startswith("k2:")
     assert decrypt_bool(ct_k1) is True
     assert decrypt_bool(ct_k2) is False
     get_settings.cache_clear()

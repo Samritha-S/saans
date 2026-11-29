@@ -20,6 +20,7 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    """Create initial PostGIS, pgvector, user, consent, household, and station tables."""
     op.execute("CREATE EXTENSION IF NOT EXISTS postgis")
     op.execute("CREATE EXTENSION IF NOT EXISTS vector")
 
@@ -191,6 +192,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Drop all tables and indexes created in 0001_initial_schema."""
     op.drop_table("weather_forecast")
     op.drop_table("aq_readings")
     op.drop_table("stations")

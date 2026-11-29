@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 
@@ -20,7 +20,11 @@ RULES_PATH = Path(__file__).with_name("rules.yaml")
 MAX_DAILY_ACTIONS = 8
 METRO_CITIES = ("delhi", "lucknow")
 SOLID_FUELS = ("biomass", "kerosene", "coal")
-MOTORIZED_MODES = ("petrol_car", "diesel_car", "two_wheeler")
+MOTORIZED_MODES: dict[str, Literal["petrol_car", "diesel_car", "two_wheeler"]] = {
+    "petrol_car": "petrol_car",
+    "diesel_car": "diesel_car",
+    "two_wheeler": "two_wheeler",
+}
 
 
 @dataclass(frozen=True)
@@ -106,14 +110,16 @@ def _resolve_rule_title_and_calc(
             "to LPG or electric induction"
         )
     elif rule_id == "commute_shift_metro_or_bus":
-        target_mode = "metro" if ctx.city.lower() in METRO_CITIES else "bus"
+        target_mode: Literal["metro", "bus"] = (
+            "metro" if ctx.city.lower() in METRO_CITIES else "bus"
+        )
         if target_mode == "bus":
             title = "Switch commute to bus or carpool to cut emissions and exposure"
-        first_mode = ctx.commute_modes[0]
-        if first_mode in MOTORIZED_MODES:
+        mode_from = MOTORIZED_MODES.get(ctx.commute_modes[0])
+        if mode_from is not None:
             comm_res = calc_commute_saving(
-                mode_from=first_mode,  # type: ignore[arg-type]
-                mode_to=target_mode,  # type: ignore[arg-type]
+                mode_from=mode_from,
+                mode_to=target_mode,
                 distance_km=10.0,
                 trips=2,
                 store=calc_store,

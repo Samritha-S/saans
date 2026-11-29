@@ -50,28 +50,29 @@ def _problem_response(
     )
 
 
-async def _handle_http_exception(request: Request, exc: HTTPException) -> JSONResponse:
+async def _handle_http_exception(request: Request, exc: Exception) -> JSONResponse:
     """Format FastAPI HTTPException as RFC 7807 Problem Details."""
+    status_code = exc.status_code if isinstance(exc, HTTPException) else 500
+    detail = str(exc.detail) if isinstance(exc, HTTPException) else str(exc)
     return _problem_response(
-        status_code=exc.status_code,
+        status_code=status_code,
         title="HTTP Error",
-        detail=str(exc.detail),
+        detail=detail,
         request=request,
-        error_type=f"https://saans.local/errors/{exc.status_code}",
+        error_type=f"https://saans.local/errors/{status_code}",
     )
 
 
-async def _handle_validation_exception(
-    request: Request, exc: RequestValidationError
-) -> JSONResponse:
+async def _handle_validation_exception(request: Request, exc: Exception) -> JSONResponse:
     """Format Pydantic RequestValidationError as RFC 7807 Problem Details."""
+    raw_errors = exc.errors() if isinstance(exc, RequestValidationError) else ()
     sanitized_errors = [
         {
             "loc": list(err.get("loc", ())),
             "msg": err.get("msg", "Invalid input"),
             "type": err.get("type", "value_error"),
         }
-        for err in exc.errors()
+        for err in raw_errors
     ]
     return _problem_response(
         status_code=422,
@@ -97,6 +98,6 @@ async def _handle_unhandled_exception(request: Request, exc: Exception) -> JSONR
 
 def register_exception_handlers(app: FastAPI) -> None:
     """Register RFC 7807 exception handlers on the FastAPI application."""
-    app.add_exception_handler(HTTPException, _handle_http_exception)  # type: ignore[arg-type]
-    app.add_exception_handler(RequestValidationError, _handle_validation_exception)  # type: ignore[arg-type]
+    app.add_exception_handler(HTTPException, _handle_http_exception)
+    app.add_exception_handler(RequestValidationError, _handle_validation_exception)
     app.add_exception_handler(Exception, _handle_unhandled_exception)

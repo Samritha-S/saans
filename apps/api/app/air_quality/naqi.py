@@ -95,16 +95,16 @@ def compute_sub_index(pollutant: str, concentration: float) -> int:
     for idx, band in enumerate(bands):
         if band.b_hi is None:
             prev = bands[idx - 1]
-            assert prev.b_hi is not None
-            slope = (prev.i_hi - prev.i_lo) / (prev.b_hi - prev.b_lo)
+            prev_b_hi = prev.b_hi if prev.b_hi is not None else band.b_lo
+            slope = (prev.i_hi - prev.i_lo) / (prev_b_hi - prev.b_lo)
             raw_aqi = band.i_lo + slope * (concentration - band.b_lo)
             return min(MAX_NAQI, max(band.i_lo, round(raw_aqi)))
 
         if concentration <= band.b_hi:
             if concentration < band.b_lo and idx > 0:
                 prev = bands[idx - 1]
-                assert prev.b_hi is not None
-                frac = (concentration - prev.b_hi) / (band.b_lo - prev.b_hi)
+                prev_b_hi = prev.b_hi if prev.b_hi is not None else band.b_lo
+                frac = (concentration - prev_b_hi) / (band.b_lo - prev_b_hi)
                 return round(prev.i_hi + frac * (band.i_lo - prev.i_hi))
 
             if band.b_hi == band.b_lo:

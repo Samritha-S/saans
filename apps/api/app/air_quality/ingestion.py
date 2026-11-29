@@ -82,7 +82,8 @@ async def retry_with_backoff[T](
             last_exc = exc
             if attempt < retries:
                 await asyncio.sleep(base_delay * (2**attempt))
-    assert last_exc is not None
+    if last_exc is None:
+        raise RuntimeError("Retry failed without captured exception.")
     raise last_exc
 
 

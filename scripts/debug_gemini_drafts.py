@@ -10,6 +10,8 @@ import asyncio
 import sys
 from pathlib import Path
 
+import httpx
+
 API_DIR = Path(__file__).resolve().parents[1] / "apps" / "api"
 if str(API_DIR) not in sys.path:
     sys.path.insert(0, str(API_DIR))
@@ -25,7 +27,6 @@ from app.safety.output_validator import (  # noqa: E402
     validate_with_retry_or_fallback,
 )
 
-# Five covered questions that reach the LLM (they have approved KB hits).
 DIAG_QUESTIONS = [
     "What are the health effects of ambient air pollution?",
     "How does fine particulate matter PM2.5 affect the lungs?",
@@ -39,6 +40,7 @@ CALC_ID = "calc_diag_1"
 async def _diagnose(
     llm: GeminiLLMAdapter, system_prompt: str, idx: int, q: str
 ) -> None:
+    """Run a single diagnostic query through guard, retrieval, Gemini, and validator."""
     print("=" * 72)
     print(f"[Q{idx}] {q}")
     guard = evaluate_input(q)
@@ -74,12 +76,12 @@ async def _diagnose(
             ],
             response_schema=DRAFT_RESPONSE_SCHEMA,
         )
-    except Exception as exc:  # noqa: BLE001
+    except (RuntimeError, TimeoutError, ValueError, httpx.HTTPError) as exc:
         print(f"LLM call failed: {exc}")
         return
 
     print(f"Raw Gemini draft:\n{resp.content}\n")
-    draft = _parse_draft_answer(resp.content, hits=hits, language="en")
+    draft = _parse_draft_answer(resp.content, hits=hits)
     if draft is None:
         print("Draft could not be parsed as structured JSON or legacy DraftAnswer.")
         return
@@ -102,6 +104,7 @@ async def _diagnose(
 
 
 async def _run() -> int:
+    """Run all diagnostic questions against the configured Gemini model."""
     get_settings.cache_clear()
     settings = get_settings()
     api_key = settings.llm_api_key.strip()

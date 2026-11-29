@@ -47,9 +47,8 @@ select = ["E", "F", "I", "UP", "B", "SIM", "C90", "PL", "PT", "RUF", "D", "ARG",
 ignore = ["D104", "D203", "D213", "PLR2004", "PLR0913", "PLR0917"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["D", "SLF001", "PLC0415", "ARG", "PT011", "PT017", "PT018"]
-"alembic/**" = ["D"]
-"roadmap/**" = ["D", "C901", "PLR0912", "PLR0915", "ARG002"]
+"tests/**" = ["D", "SLF001", "PLC0415", "ARG001"]
+"alembic/**" = ["PLR0915"]
 
 [tool.black]
 line-length = 100

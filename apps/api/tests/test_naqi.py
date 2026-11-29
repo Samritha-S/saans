@@ -126,7 +126,7 @@ def test_compute_naqi_flags_partial_pollutants_when_below_three() -> None:
 
 
 def test_compute_naqi_rejects_negative_or_empty() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="negative"):
         compute_sub_index("pm25", -1.0)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="valid pollutant"):
         compute_naqi({})

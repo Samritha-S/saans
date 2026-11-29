@@ -18,8 +18,8 @@ migrate:
 	cd apps/api && alembic upgrade head
 
 lint:
-	cd apps/api && ruff check . && black --check . && mypy app
-	cd apps/web && npm run lint
+	cd apps/api && ruff check . && black --check . && mypy --strict app
+	cd apps/web && npm run lint && npm run typecheck
 
 format:
 	cd apps/api && ruff check --fix . && black .

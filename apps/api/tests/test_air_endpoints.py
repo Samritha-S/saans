@@ -10,7 +10,7 @@ from app.air_quality.adapters.openaq import OpenAQAdapter
 from app.air_quality.adapters.waqi import WaqiAdapter
 from app.air_quality.ingestion import AirQualityService, IngestionWorker
 from app.air_quality.router import get_air_quality_service
-from app.air_quality.schemas import CanonicalReading
+from app.air_quality.schemas import CanonicalReading, ForecastHour
 from app.air_quality.stations import SEED_STATIONS, resolve_nearest_station_in_memory
 from app.main import create_app
 
@@ -84,7 +84,8 @@ def test_current_air_delhi_live_station() -> None:
 def test_salem_far_from_station_uses_modeled_fallback_low_representativeness() -> None:
     # Query a point in Salem district > 15 km from the nearest seed station (e.g. Attur/Mettur)
     resolved = resolve_nearest_station_in_memory(11.5950, 78.6000, SEED_STATIONS)
-    assert resolved.distance_km is not None and resolved.distance_km > 15.0
+    assert resolved.distance_km is not None
+    assert resolved.distance_km > 15.0
     assert resolved.representativeness == "low"
 
     app = create_app()
@@ -146,10 +147,12 @@ async def test_stale_cached_fallback_when_all_sources_fail() -> None:
     await service._cache_reading(stale_reading)
 
     # Also force forecast adapter to fail so cache fallback is exercised
-    async def fail_forecast(*_args: object, **_kwargs: object) -> list[object]:
+    async def fail_forecast(
+        _lat: float, _lon: float, _cell_id: str, _hours: int = 48
+    ) -> list[ForecastHour]:
         raise httpx.ConnectError("offline")
 
-    service.forecast_adapter.fetch_forecast = fail_forecast  # type: ignore[method-assign]
+    service.forecast_adapter.fetch_forecast = fail_forecast  # type: ignore[method-assign,assignment]
 
     result = await service.get_current_air(delhi_station.lat, delhi_station.lon, "28.65_77.32")
     assert result.stale is True

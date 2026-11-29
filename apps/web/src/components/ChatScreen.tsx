@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { ApiCalcResult } from '../api/client';
 import { cleanCopy } from '../utils/copy';
+import { consumeSseResponse } from '../utils/sse';
 import { ConfidenceText } from './ui/ConfidenceText';
 import { EmergencyInterrupt } from './ui/EmergencyInterrupt';
 import { SourceRef } from './ui/SourceRef';
@@ -28,28 +29,6 @@ export interface ChatMessage {
 interface ChatScreenProps {
   city: string;
   isOffline?: boolean;
-}
-
-function parseSseBlocks(raw: string): Array<{ event: string; data: string }> {
-  const blocks = raw.split(/\r?\n\r?\n/);
-  const parsed: Array<{ event: string; data: string }> = [];
-  for (const block of blocks) {
-    const trimmed = block.trim();
-    if (!trimmed) continue;
-    let eventName = 'message';
-    const dataLines: string[] = [];
-    for (const line of trimmed.split(/\r?\n/)) {
-      if (line.startsWith('event:')) {
-        eventName = line.slice(6).trim();
-      } else if (line.startsWith('data:')) {
-        dataLines.push(line.slice(5).trim());
-      }
-    }
-    if (dataLines.length > 0) {
-      parsed.push({ event: eventName, data: dataLines.join('\n') });
-    }
-  }
-  return parsed;
 }
 
 export function ChatScreen({ city, isOffline = false }: ChatScreenProps) {
@@ -175,34 +154,7 @@ export function ChatScreen({ city, isOffline = false }: ChatScreenProps) {
         throw new Error(`Chat request failed (${res.status})`);
       }
 
-      if (res.body && typeof res.body.getReader === 'function') {
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lastSep = buffer.lastIndexOf('\n\n');
-          if (lastSep !== -1) {
-            const complete = buffer.slice(0, lastSep + 2);
-            buffer = buffer.slice(lastSep + 2);
-            for (const item of parseSseBlocks(complete)) {
-              applySseEvent(item.event, item.data);
-            }
-          }
-        }
-        if (buffer.trim()) {
-          for (const item of parseSseBlocks(buffer)) {
-            applySseEvent(item.event, item.data);
-          }
-        }
-      } else {
-        const fullText = await res.text();
-        for (const item of parseSseBlocks(fullText)) {
-          applySseEvent(item.event, item.data);
-        }
-      }
+      await consumeSseResponse(res, applySseEvent);
     } catch {
       setError('Could not reach the assistant right now. Check that the API is running.');
       setMessages((prev) =>

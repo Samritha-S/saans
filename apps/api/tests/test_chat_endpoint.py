@@ -275,7 +275,7 @@ def test_llm_api_key_never_leaks_in_logs_responses_or_errors(
     monkeypatch.setenv("LLM_API_KEY", secret_key)
     get_settings.cache_clear()
 
-    async def failing_post(self: Any, url: str, **kwargs: Any) -> Any:
+    async def failing_post(_self: Any, url: str, **kwargs: Any) -> Any:
         request = httpx.Request("POST", url, headers=kwargs.get("headers"))
         response = httpx.Response(
             401,
@@ -309,11 +309,12 @@ def test_llm_api_key_never_leaks_in_logs_responses_or_errors(
     # Direct adapter call also sanitizes exception text
     import asyncio
 
+    import pytest
+
     adapter = GeminiLLMAdapter(api_key=secret_key)
-    try:
+    with pytest.raises(RuntimeError) as exc_info:
         asyncio.run(adapter.generate([]))
-    except RuntimeError as exc:
-        assert secret_key not in str(exc)
+    assert secret_key not in str(exc_info.value)
 
     captured = capsys.readouterr()
     assert secret_key not in caplog.text
@@ -322,10 +323,10 @@ def test_llm_api_key_never_leaks_in_logs_responses_or_errors(
     get_settings.cache_clear()
 
 
-def test_guardrail_summary_tracks_live_validator_rejection_rate(
-    monkeypatch: Any,
-) -> None:
-    from app.assistant.llm_adapter import GeminiLLMAdapter
+def test_guardrail_summary_tracks_live_validator_rejection_rate() -> None:
+    from collections.abc import Sequence
+
+    from app.assistant.llm_adapter import GeminiLLMAdapter, LLMMessage
     from app.safety.guardrail_log import get_guardrail_logger
 
     get_guardrail_logger().reset()
@@ -352,7 +353,15 @@ def test_guardrail_summary_tracks_live_validator_rejection_rate(
                 ),
             ]
 
-        async def generate(self, messages: Any, **kwargs: Any) -> LLMResponse:
+        async def generate(
+            self,
+            messages: Sequence[LLMMessage],
+            *,
+            tools: Sequence[dict[str, Any]] | None = None,
+            response_schema: dict[str, Any] | None = None,
+            timeout_seconds: float = 20.0,
+        ) -> LLMResponse:
+            _ = (messages, tools, response_schema, timeout_seconds)
             return self._replies.pop(0)
 
     app = create_app()
