@@ -8,6 +8,7 @@ const RAW_COPY_MAP: Array<[RegExp, string]> = [
   [/\bpm25\b/g, 'PM2.5'],
   [/\bindoor_penetration_factor=/gi, 'Outdoor smoke leaking indoors: '],
   [/\bach_windows_closed=/gi, 'Air exchange (windows closed): '],
+  [/\bunverified constants used\b/gi, 'constants not yet verified'],
   [/\bvr_light=/gi, 'Light activity breathing rate: '],
   [/\bvr_rest=/gi, 'Resting breathing rate: '],
   [/\s*dimensionless\b/gi, ''],

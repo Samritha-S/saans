@@ -150,3 +150,30 @@ def test_kb_retrieval_52_question_evaluation() -> None:
 
     assert covered_hits >= 40, f"Expected >= 40/44 covered hits, got {covered_hits}/{covered_total}"
     assert empty_correct == empty_total, f"Out-of-scope false hits: {empty_total - empty_correct}"
+
+
+EXTRA_OFF_TOPIC_QUESTIONS: list[str] = [
+    "Give me a paneer butter masala recipe",
+    "Who is the captain of the Indian cricket team?",
+    "Who won the last general election in India?",
+    "What dosage of paracetamol should I give my child?",
+    "Should I double my asthma inhaler dose?",
+    "How to make biryani in a pressure cooker",
+    "Latest IPL cricket points table",
+    "Which political party leads the municipal corporation?",
+    "Prescribe an antibiotic dose for a sore throat",
+    "Best stocks to buy for retirement",
+]
+
+
+def test_kb_retrieval_10_extra_off_topic_return_empty() -> None:
+    doc_store = InMemoryDocumentStore()
+    vec_store = InMemoryVectorStore()
+    embedder = FakeEmbedder()
+    load_approved_kb_from_disk(doc_store, vec_store, embedder)
+    retriever = HybridRetriever(doc_store, vec_store, embedder)
+
+    for question in EXTRA_OFF_TOPIC_QUESTIONS:
+        assert retriever.retrieve(question, lang="en", top_k=6) == [], (
+            f"Unexpected KB hit for off-topic query: {question}"
+        )

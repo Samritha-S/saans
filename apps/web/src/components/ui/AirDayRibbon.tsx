@@ -219,10 +219,10 @@ export const AirDayRibbon = memo(function AirDayRibbon({
             </div>
             <p className="m-0 text-[15px] text-ink-2">
               {selectedAqi <= 100
-                ? 'Good time for outdoor errands and airing out rooms.'
+                ? 'Lower exposure than other hours today.'
                 : selectedAqi <= 200
-                  ? 'Okay for short trips; sensitive groups should take care.'
-                  : 'Keep outdoor time brief and wear a snug N95 mask.'}
+                  ? 'Moderate-to-poor air; keep outdoor trips brief if sensitive.'
+                  : 'High exposure hour; use the least bad time today if you must go out.'}
             </p>
             {selectedHour.label && <div>Action: {selectedHour.label}</div>}
           </div>

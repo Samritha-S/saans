@@ -41,6 +41,12 @@ _STOPWORDS = frozenset(
         "explain",
         "about",
         "please",
+        "who",
+        "which",
+        "last",
+        "give",
+        "best",
+        "make",
     }
 )
 

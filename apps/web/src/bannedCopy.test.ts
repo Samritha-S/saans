@@ -129,7 +129,11 @@ describe('Banned copy and global formatting checks', () => {
     const expectedWindow = todayBest.replace(/^Best:\s*/i, '').trim();
 
     const checkForbidden = (txt: string) => {
-      expect(txt.toLowerCase()).not.toContain('unsafe');
+      const lower = txt.toLowerCase();
+      expect(lower).not.toContain('unsafe');
+      expect(lower).not.toContain('safe to go out');
+      expect(lower).not.toContain('safe hour');
+      expect(lower).not.toContain('good time for outdoor');
       expect(txt).not.toContain('open-meteo-modeled');
       expect(txt).not.toContain('two_wheeler');
       expect(txt).not.toContain('kg_co2');
@@ -148,9 +152,12 @@ describe('Banned copy and global formatting checks', () => {
     expect(screen.getAllByText(firstActionTime).length).toBeGreaterThanOrEqual(1);
     checkForbidden(container.textContent ?? '');
 
-    // Navigate to Impact and verify clean copy
+    // Navigate to Impact and verify clean copy and uncertainty disclosure
     fireEvent.click(screen.getByRole('button', { name: /^Impact$/i }));
     await screen.findByRole('heading', { name: /Your Daily Exposure/i });
     checkForbidden(container.textContent ?? '');
+    expect(cleanCopy('Low confidence: unverified constants used (vr_light).')).toContain(
+      'not yet verified',
+    );
   });
 });
