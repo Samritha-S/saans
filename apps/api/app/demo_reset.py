@@ -1,4 +1,6 @@
-from fastapi import APIRouter, HTTPException
+import hmac
+
+from fastapi import APIRouter, Header, HTTPException
 
 from app.alerts.service import get_alert_store
 from app.auth.router import get_shared_profile_repo
@@ -73,8 +75,18 @@ async def reset_and_seed_demo() -> dict[str, object]:
 
 
 @demo_router.post("/reset")
-async def demo_reset_endpoint() -> dict[str, object]:
+async def demo_reset_endpoint(
+    x_demo_reset_secret: str | None = Header(default=None, alias="X-Demo-Reset-Secret"),
+) -> dict[str, object]:
     """Clear in-memory data and reseed the standard Delhi demo household."""
-    if get_settings().app_env == "production":
-        raise HTTPException(status_code=403, detail="Demo reset is disabled in production.")
+    settings = get_settings()
+    if settings.app_env == "production" or settings.llm_api_key.strip():
+        raise HTTPException(status_code=403, detail="Demo reset is disabled outside demo mode.")
+    expected = settings.demo_reset_secret.strip()
+    if (
+        not expected
+        or not x_demo_reset_secret
+        or not hmac.compare_digest(x_demo_reset_secret, expected)
+    ):
+        raise HTTPException(status_code=403, detail="Invalid or missing demo reset secret.")
     return await reset_and_seed_demo()

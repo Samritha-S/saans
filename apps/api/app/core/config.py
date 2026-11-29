@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     llm_model: str = "gemini-2.5-flash"
     llm_user_daily_token_limit: int = 20_000
     llm_global_daily_token_limit: int = 200_000
+    demo_reset_secret: str = "dev-demo-reset"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
 

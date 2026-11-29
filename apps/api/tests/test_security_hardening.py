@@ -12,6 +12,20 @@ def test_security_headers_and_input_limits() -> None:
     assert health.headers["X-Content-Type-Options"] == "nosniff"
     assert health.headers["X-Frame-Options"] == "DENY"
     assert health.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+    assert "default-src 'none'" in health.headers["Content-Security-Policy"]
+
+    # CORS allows configured local origin and omits header for untrusted origins
+    allowed_cors = client.options(
+        "/health",
+        headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "GET"},
+    )
+    assert allowed_cors.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+    disallowed_cors = client.options(
+        "/health",
+        headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "GET"},
+    )
+    assert "access-control-allow-origin" not in disallowed_cors.headers
 
     # Oversized chat message (> 2000 chars) is rejected with 422
     too_long = client.post("/v1/chat", json={"message": "a" * 2001, "city": "Delhi"})
