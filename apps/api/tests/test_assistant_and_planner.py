@@ -104,3 +104,76 @@ def test_planner_tailors_to_elderly_cooking_fuel_budget_and_community() -> None:
     assert "clean_cooking_switch_or_vent" in by_id
     assert "solid fuel" in by_id["clean_cooking_switch_or_vent"].title.lower()
     assert "community_clean_window_and_no_burn" in by_id
+
+
+async def test_chat_stream_helpers_individually() -> None:
+    from app.assistant.llm_adapter import FakeLLMAdapter
+    from app.assistant.router import (
+        _compute_city_exposure,
+        _format_sse_events,
+        _run_safety_triage,
+        _validate_and_render_answer,
+    )
+    from app.calculator.formulas import CalcResultStore
+    from app.kb.models import KBChunk, RetrievedPassage
+    from app.safety.output_validator import DraftAnswer
+
+    llm = FakeLLMAdapter()
+    early, prepend = await _run_safety_triage("What is PM2.5?", llm, is_demo=True)
+    assert early is None
+    assert prepend is None
+
+    early_emg, _ = await _run_safety_triage("I cannot breathe and have chest pain", llm, True)
+    assert early_emg is not None
+    assert "emergency" in early_emg[0]
+
+    store = CalcResultStore()
+    from app.air_quality.router import get_air_quality_service
+
+    city_name, calc_res = await _compute_city_exposure("Salem", get_air_quality_service(), store)
+    assert city_name == "Salem"
+    assert calc_res.calc_id in store._items
+
+    chunk = KBChunk(
+        id="c_test",
+        document_id="doc_test",
+        section="s1",
+        text="PM2.5 are fine particles.",
+        lang="en",
+        source="US EPA",
+        url="https://example.com",
+        title="PM Basics",
+        version="1.0",
+        fetched_at="2026-11-28",
+        content_hash="abc",
+        status="approved",
+    )
+    hits = [RetrievedPassage(chunk=chunk, score=0.9)]
+    draft = DraftAnswer(
+        answer_markdown=f"PM2.5 is harmful. [^c1] Exposure {{{{calc:{calc_res.calc_id}}}}}.",
+        citations=[{"id": "c1", "kb_chunk_id": "c_test"}],
+        impact_refs=[calc_res.calc_id],
+        language="en",
+    )
+    vr, final_md = _validate_and_render_answer(
+        draft=draft,
+        calc_res=calc_res,
+        hits=hits,
+        language="en",
+        prepend_line=None,
+        calc_store=store,
+        is_demo=True,
+    )
+    assert not vr.used_fallback
+    frames = _format_sse_events(
+        final_md=final_md,
+        vr=vr,
+        hits=hits,
+        calc_res=calc_res,
+        is_demo=True,
+        constants_version="2026.11.3",
+        model_name="fake",
+    )
+    assert any("event: citation" in f for f in frames)
+    assert any("event: impact_card" in f for f in frames)
+    assert frames[-1].startswith("event: done")
