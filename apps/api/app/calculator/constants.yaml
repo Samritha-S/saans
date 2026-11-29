@@ -264,7 +264,7 @@ constants:
     value: 0.5
     unit: "dimensionless"
     type: "product_choice"
-    source: "AirWise product engagement score weight (Design §3.3)"
+    source: "Saans product engagement score weight (Design §3.3)"
     source_url: "internal:design-3.3"
     verified: true
     verified_on: "2026-11-28"
@@ -274,7 +274,7 @@ constants:
     value: 0.3
     unit: "dimensionless"
     type: "product_choice"
-    source: "AirWise product engagement score weight (Design §3.3)"
+    source: "Saans product engagement score weight (Design §3.3)"
     source_url: "internal:design-3.3"
     verified: true
     verified_on: "2026-11-28"
@@ -284,7 +284,7 @@ constants:
     value: 0.2
     unit: "dimensionless"
     type: "product_choice"
-    source: "AirWise product engagement score weight (Design §3.3)"
+    source: "Saans product engagement score weight (Design §3.3)"
     source_url: "internal:design-3.3"
     verified: true
     verified_on: "2026-11-28"

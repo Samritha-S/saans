@@ -1,4 +1,4 @@
-name: AirWise CI
+name: Saans CI
 
 on:
   push:

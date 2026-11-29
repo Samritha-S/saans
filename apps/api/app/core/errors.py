@@ -57,7 +57,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             title="HTTP Error",
             detail=str(exc.detail),
             request=request,
-            error_type=f"https://airwise.local/errors/{exc.status_code}",
+            error_type=f"https://saans.local/errors/{exc.status_code}",
         )
 
     @app.exception_handler(RequestValidationError)
@@ -77,7 +77,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             title="Validation Error",
             detail="Request validation failed.",
             request=request,
-            error_type="https://airwise.local/errors/validation",
+            error_type="https://saans.local/errors/validation",
             errors=sanitized_errors,
         )
 
@@ -89,5 +89,5 @@ def register_exception_handlers(app: FastAPI) -> None:
             title="Internal Server Error",
             detail="An unexpected error occurred.",
             request=request,
-            error_type="https://airwise.local/errors/internal",
+            error_type="https://saans.local/errors/internal",
         )

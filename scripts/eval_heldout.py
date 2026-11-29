@@ -1,4 +1,4 @@
-"""One-shot held-out evaluation script for the AirWise emergency detector.
+"""One-shot held-out evaluation script for the Saans emergency detector.
 
 Usage (from apps/api):
     python ../../scripts/eval_heldout.py tests/heldout/held_out_v2.txt

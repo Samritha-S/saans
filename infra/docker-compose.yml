@@ -2,25 +2,25 @@ services:
   postgres:
     build:
       context: ./postgres
-    container_name: airwise-postgres
+    container_name: saans-postgres
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-airwise}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-airwise_dev_password}
-      POSTGRES_DB: ${POSTGRES_DB:-airwise}
+      POSTGRES_USER: ${POSTGRES_USER:-saans}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-saans}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-airwise} -d ${POSTGRES_DB:-airwise}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-saans} -d ${POSTGRES_DB:-saans}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
   redis:
     image: redis:7-alpine
-    container_name: airwise-redis
+    container_name: saans-redis
     ports:
       - "6379:6379"
     healthcheck:
@@ -32,12 +32,12 @@ services:
   api:
     build:
       context: ../apps/api
-    container_name: airwise-api
+    container_name: saans-api
     env_file:
       - ../.env
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-airwise}:${POSTGRES_PASSWORD:-airwise_dev_password}@postgres:5432/${POSTGRES_DB:-airwise}
-      DATABASE_URL_SYNC: postgresql+psycopg2://${POSTGRES_USER:-airwise}:${POSTGRES_PASSWORD:-airwise_dev_password}@postgres:5432/${POSTGRES_DB:-airwise}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-saans}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-saans}
+      DATABASE_URL_SYNC: postgresql+psycopg2://${POSTGRES_USER:-saans}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-saans}
       REDIS_URL: redis://redis:6379/0
     ports:
       - "${API_PORT:-8000}:8000"
@@ -52,7 +52,7 @@ services:
   web:
     build:
       context: ../apps/web
-    container_name: airwise-web
+    container_name: saans-web
     ports:
       - "${WEB_PORT:-5173}:5173"
     depends_on:

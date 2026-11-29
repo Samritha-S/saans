@@ -17,10 +17,8 @@ class Settings(BaseSettings):
     app_env: str = "development"
     log_level: str = "INFO"
 
-    database_url: str = "postgresql+asyncpg://airwise:airwise_dev_password@localhost:5432/airwise"
-    database_url_sync: str = (
-        "postgresql+psycopg2://airwise:airwise_dev_password@localhost:5432/airwise"
-    )
+    database_url: str = ""
+    database_url_sync: str = ""
     redis_url: str = "redis://localhost:6379/0"
 
     jwt_secret: str = "change-me-in-production"

@@ -1,4 +1,4 @@
-# AirWise Emergency Detector Tuning Set (NOT a recall measurement!)
+# Saans Emergency Detector Tuning Set (NOT a recall measurement!)
 # Used for debugging and pattern/layer development only.
 # Includes the burned v1 held-out lines plus systematic category variations.
 
