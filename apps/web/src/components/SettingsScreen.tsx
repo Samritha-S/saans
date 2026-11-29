@@ -139,7 +139,7 @@ export function SettingsScreen({
   }
 
   return (
-    <div className="grid gap-6 py-2">
+    <div className="grid gap-6 py-2 pb-12">
       {onBack && (
         <div>
           <button

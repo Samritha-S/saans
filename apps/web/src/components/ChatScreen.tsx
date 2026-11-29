@@ -380,9 +380,7 @@ export function ChatScreen({ city, isOffline = false }: ChatScreenProps) {
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={
-            isOffline ? 'Chat disabled while offline' : 'Ask about PM2.5 or air cleaners…'
-          }
+          placeholder={isOffline ? 'Chat disabled while offline' : 'Ask about PM2.5, masks…'}
           disabled={sending || isOffline}
           className="min-h-12 flex-1 rounded-sm border border-rule bg-paper px-3 text-[16px] text-ink"
         />
