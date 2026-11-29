@@ -30,7 +30,9 @@ class StoredPlan:
 class PlanRepository(Protocol):
     """Persistence interface for daily plans and action statuses."""
 
-    def get_plan(self, user_key: str, plan_date: date, city: str) -> StoredPlan | None: ...
+    def get_plan(
+        self, user_key: str, plan_date: date, city: str
+    ) -> StoredPlan | None: ...
     def save_plan(self, plan: StoredPlan) -> StoredPlan: ...
     def update_action_status(
         self, action_id: str, status: ActionStatus
@@ -59,7 +61,9 @@ class InMemoryPlanRepository:
     def get_action_owner(self, action_id: str) -> str | None:
         return self._action_owner.get(action_id)
 
-    def update_action_status(self, action_id: str, status: ActionStatus) -> StoredPlanAction | None:
+    def update_action_status(
+        self, action_id: str, status: ActionStatus
+    ) -> StoredPlanAction | None:
         action = self._actions_by_id.get(action_id)
         if action is None:
             return None

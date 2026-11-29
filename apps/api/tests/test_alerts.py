@@ -143,7 +143,11 @@ def test_quiet_hours_suppress_threshold_alerts() -> None:
     assert (
         len(
             scheduler.evaluate_threshold_alert(
-                user_id="u_quiet", city="Delhi", aqi=320, category="Very Poor", now=morning
+                user_id="u_quiet",
+                city="Delhi",
+                aqi=320,
+                category="Very Poor",
+                now=morning,
             )
         )
         == 1
@@ -178,7 +182,10 @@ def test_instant_unsubscribe_and_morning_briefing_endpoints() -> None:
     assert sub_res.json()["subscribed"] is True
 
     # User B cannot subscribe/read/unsubscribe on behalf of User A
-    assert client.get(f"/v1/alerts/history?user_id={uid_a}", headers=headers_b).status_code == 403
+    assert (
+        client.get(f"/v1/alerts/history?user_id={uid_a}", headers=headers_b).status_code
+        == 403
+    )
     assert (
         client.post(
             "/v1/alerts/push/unsubscribe",

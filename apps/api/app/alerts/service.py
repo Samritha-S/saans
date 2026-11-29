@@ -100,7 +100,9 @@ class InMemoryAlertStore:
         return sub is not None
 
     def get_active_subscriptions(self, user_id: str) -> list[PushSubscription]:
-        return [s for s in self.subscriptions.values() if s.user_id == user_id and s.active]
+        return [
+            s for s in self.subscriptions.values() if s.user_id == user_id and s.active
+        ]
 
     def delete_user_data(self, user_id: str) -> None:
         """Remove all push subscriptions and alert history for a user."""
@@ -125,7 +127,9 @@ class AlertScheduler:
     def _sent_today(self, user_id: str, now: datetime) -> int:
         day = now.date()
         return sum(
-            1 for m in self.store.history if m.user_id == user_id and m.sent_at.date() == day
+            1
+            for m in self.store.history
+            if m.user_id == user_id and m.sent_at.date() == day
         )
 
     def _is_duplicate(self, user_id: str, city: str, kind: str, now: datetime) -> bool:
@@ -153,7 +157,9 @@ class AlertScheduler:
         for sub in self.store.get_active_subscriptions(user_id):
             if sub.city.lower() != city.lower():
                 continue
-            threshold = derive_threshold_aqi(sub.sensitivity_level, sub.custom_threshold_aqi)
+            threshold = derive_threshold_aqi(
+                sub.sensitivity_level, sub.custom_threshold_aqi
+            )
             if aqi < threshold:
                 continue
             if is_quiet_hour(ts.hour, sub.quiet_start_hour, sub.quiet_end_hour):

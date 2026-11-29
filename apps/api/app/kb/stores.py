@@ -25,7 +25,9 @@ class FakeEmbedder:
         tokens = _TOKEN_RE.findall(text.lower())
         if not tokens:
             return vec
-        features = list(tokens) + [f"{tokens[i]}_{tokens[i+1]}" for i in range(len(tokens) - 1)]
+        features = list(tokens) + [
+            f"{tokens[i]}_{tokens[i+1]}" for i in range(len(tokens) - 1)
+        ]
         for feat in features:
             digest = hashlib.sha256(feat.encode("utf-8")).digest()
             idx = int.from_bytes(digest[:2], "big") % self.dims

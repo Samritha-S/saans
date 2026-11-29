@@ -113,7 +113,9 @@ def _resolve_coordinates(
     if cell is not None:
         parsed = parse_cell_id(cell)
         if parsed is None:
-            raise HTTPException(status_code=400, detail="Invalid cell format. Expected 'lat_lon'.")
+            raise HTTPException(
+                status_code=400, detail="Invalid cell format. Expected 'lat_lon'."
+            )
         return parsed[0], parsed[1], cell
     query = pincode or city
     if query:
@@ -251,7 +253,9 @@ async def get_forecast(
     try:
         forecast_hours = await service.get_forecast(r_lat, r_lon, cell_id, hours=hours)
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=503, detail="Forecast source unavailable.") from exc
+        raise HTTPException(
+            status_code=503, detail="Forecast source unavailable."
+        ) from exc
 
     best_win, worst_win = compute_best_worst_windows(forecast_hours)
     stagnation = detect_stagnation(forecast_hours)

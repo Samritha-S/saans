@@ -40,7 +40,9 @@ from app.safety.emergency import classify_triage_second_opinion
 from app.safety.guardrail_log import get_guardrail_logger
 from app.safety.input_guard import evaluate_input
 from app.safety.output_validator import (
+    DRAFT_RESPONSE_SCHEMA,
     DraftAnswer,
+    StructuredDraftResponse,
     ValidationResult,
     validate_with_retry_or_fallback,
 )
@@ -145,7 +147,9 @@ async def _run_safety_triage(
         ], None
 
     triage_llm: FakeLLMAdapter | GeminiLLMAdapter | None = (
-        None if (is_demo and isinstance(llm, FakeLLMAdapter) and not llm._responses) else llm
+        None
+        if (is_demo and isinstance(llm, FakeLLMAdapter) and not llm._responses)
+        else llm
     )
     triage = await classify_triage_second_opinion(message, llm_adapter=triage_llm)
     if triage.is_emergency:
@@ -161,7 +165,9 @@ async def _run_safety_triage(
             _sse_event("done", {"demo_mode": is_demo}),
         ], None
 
-    prepend = triage.persistent_emergency_line if triage.prepend_emergency_line else None
+    prepend = (
+        triage.persistent_emergency_line if triage.prepend_emergency_line else None
+    )
     return None, prepend
 
 
@@ -187,14 +193,80 @@ async def _compute_city_exposure(
     indoor_pm25 = round(outdoor_pm25 * 0.45, 1)
     calc_res = calc_time_weighted_exposure(
         [
-            MicroenvironmentSegment(name="outdoor", pm25=outdoor_pm25, hours=0.5, activity="light"),
-            MicroenvironmentSegment(name="indoor", pm25=indoor_pm25, hours=23.5, activity="rest"),
+            MicroenvironmentSegment(
+                name="outdoor", pm25=outdoor_pm25, hours=0.5, activity="light"
+            ),
+            MicroenvironmentSegment(
+                name="indoor", pm25=indoor_pm25, hours=23.5, activity="rest"
+            ),
         ],
         scenario_label=f"Estimated daily exposure ({city_name})",
         uses_default_hours=True,
         store=calc_store,
     )
     return city_name, calc_res
+
+
+def _parse_draft_answer(
+    raw_content: str,
+    *,
+    hits: list[RetrievedPassage],
+    language: str,
+) -> DraftAnswer:
+    """Parse StructuredDraftResponse (preferred) or legacy DraftAnswer JSON."""
+    if not raw_content.strip():
+        return DraftAnswer(
+            answer_markdown=get_fallback_template("no_verified_guidance"),
+            citations=[],
+            language=language,
+        )
+
+    try:
+        structured = StructuredDraftResponse.model_validate_json(raw_content)
+        chunk_to_cid = {h.chunk.id: f"c{i + 1}" for i, h in enumerate(hits)}
+        cid_to_chunk = {f"c{i + 1}": h.chunk.id for i, h in enumerate(hits)}
+        citations = [
+            {"id": f"c{i + 1}", "kb_chunk_id": h.chunk.id} for i, h in enumerate(hits)
+        ]
+
+        rendered_sentences: list[str] = []
+        for sent in structured.sentences:
+            text = sent.text.strip()
+            if not text:
+                continue
+            markers: list[str] = []
+            for raw_ref in sent.kb_chunk_ids:
+                ref = raw_ref.strip()
+                if ref in chunk_to_cid:
+                    markers.append(f"[^{chunk_to_cid[ref]}]")
+                elif ref in cid_to_chunk:
+                    markers.append(f"[^{ref}]")
+                elif ref.isdigit() and f"c{ref}" in cid_to_chunk:
+                    markers.append(f"[^c{ref}]")
+                elif ref:
+                    markers.append(f"[^{ref}]")
+            if markers and not any(m in text for m in markers):
+                text = f"{text.rstrip()} {' '.join(dict.fromkeys(markers))}"
+            rendered_sentences.append(text)
+
+        if rendered_sentences:
+            return DraftAnswer(
+                answer_markdown=" ".join(rendered_sentences),
+                citations=citations,
+                impact_refs=structured.impact_refs,
+                language=structured.language,
+            )
+    except Exception:  # noqa: BLE001
+        pass
+
+    try:
+        return DraftAnswer.model_validate_json(raw_content)
+    except Exception:  # noqa: BLE001
+        return DraftAnswer(
+            answer_markdown=get_fallback_template("no_verified_guidance"),
+            citations=[],
+            language=language,
+        )
 
 
 async def _generate_draft_answer(
@@ -235,35 +307,44 @@ async def _generate_draft_answer(
             impact_refs=[calc_res.calc_id],
             language=payload.language,
         )
-        llm._responses.append(LLMResponse(content=scripted.model_dump_json(), model=llm.model_name))
+        llm._responses.append(
+            LLMResponse(content=scripted.model_dump_json(), model=llm.model_name)
+        )
 
     try:
         messages = [
             LLMMessage(role="system", content=system_prompt),
             LLMMessage(role="user", content=user_prompt),
         ]
-        raw_resp = await llm.generate(messages, tools=None if is_demo else TOOL_DEFINITIONS)
-        budget_tracker.record_usage(user_key, raw_resp.input_tokens + raw_resp.output_tokens)
+        raw_resp = await llm.generate(
+            messages,
+            tools=None if is_demo else TOOL_DEFINITIONS,
+            response_schema=None if is_demo else DRAFT_RESPONSE_SCHEMA,
+        )
+        budget_tracker.record_usage(
+            user_key, raw_resp.input_tokens + raw_resp.output_tokens
+        )
         if raw_resp.tool_calls and not is_demo:
             executor = ToolExecutor(store=calc_store)
-            tool_outputs = [executor.execute(tc.name, tc.arguments) for tc in raw_resp.tool_calls]
+            tool_outputs = [
+                executor.execute(tc.name, tc.arguments) for tc in raw_resp.tool_calls
+            ]
             messages.append(
-                LLMMessage(role="user", content=f"TOOL_RESULTS: {json.dumps(tool_outputs)}")
+                LLMMessage(
+                    role="user", content=f"TOOL_RESULTS: {json.dumps(tool_outputs)}"
+                )
             )
-            raw_resp = await llm.generate(messages)
-            budget_tracker.record_usage(user_key, raw_resp.input_tokens + raw_resp.output_tokens)
+            raw_resp = await llm.generate(
+                messages, response_schema=DRAFT_RESPONSE_SCHEMA
+            )
+            budget_tracker.record_usage(
+                user_key, raw_resp.input_tokens + raw_resp.output_tokens
+            )
         raw_content = raw_resp.content
     except Exception:  # noqa: BLE001
         raw_content = ""
 
-    try:
-        return DraftAnswer.model_validate_json(raw_content)
-    except Exception:  # noqa: BLE001
-        return DraftAnswer(
-            answer_markdown=get_fallback_template("no_verified_guidance"),
-            citations=[],
-            language=payload.language,
-        )
+    return _parse_draft_answer(raw_content, hits=hits, language=payload.language)
 
 
 def _validate_and_render_answer(
@@ -364,7 +445,9 @@ async def chat_stream(
     await limiter.check(f"chat:{client_ip}:{user_key}", limit=30, window_seconds=60)
 
     async def event_stream() -> AsyncIterator[str]:
-        early_events, prepend_line = await _run_safety_triage(payload.message, llm, is_demo)
+        early_events, prepend_line = await _run_safety_triage(
+            payload.message, llm, is_demo
+        )
         if early_events is not None:
             for ev in early_events:
                 yield ev
@@ -373,12 +456,15 @@ async def chat_stream(
         hits = retriever.retrieve(payload.message, lang=payload.language, top_k=4)
         if not hits:
             yield _sse_event(
-                "token", {"text": "I don't have verified guidance on that specific question."}
+                "token",
+                {"text": "I don't have verified guidance on that specific question."},
             )
             yield _sse_event(
                 "done",
                 {
                     "demo_mode": is_demo,
+                    "used_fallback": True,
+                    "fallback_reason": "no_kb_hits",
                     "prompt_version": PROMPT_VERSION,
                     "kb_version": KB_VERSION,
                     "constants_version": constants_version,
@@ -404,7 +490,9 @@ async def chat_stream(
             )
             return
 
-        city_name, calc_res = await _compute_city_exposure(payload.city, air_service, calc_store)
+        city_name, calc_res = await _compute_city_exposure(
+            payload.city, air_service, calc_store
+        )
         draft = await _generate_draft_answer(
             payload=payload,
             city_name=city_name,

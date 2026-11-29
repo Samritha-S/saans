@@ -53,7 +53,9 @@ async def test_waqi_adapter_contract() -> None:
 
 @pytest.mark.asyncio
 async def test_open_meteo_adapter_contract() -> None:
-    payload = json.loads((FIXTURES / "open_meteo_salem.json").read_text(encoding="utf-8"))
+    payload = json.loads(
+        (FIXTURES / "open_meteo_salem.json").read_text(encoding="utf-8")
+    )
 
     def handler(request: httpx.Request) -> httpx.Response:
         if "air-quality-api" in str(request.url):
@@ -62,9 +64,28 @@ async def test_open_meteo_adapter_contract() -> None:
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         adapter = OpenMeteoAdapter(client=client)
-        hours = await adapter.fetch_forecast(lat=11.6643, lon=78.1460, cell_id="11.66_78.15")
+        hours = await adapter.fetch_forecast(
+            lat=11.6643, lon=78.1460, cell_id="11.66_78.15"
+        )
 
     assert len(hours) == 4
     assert hours[0].model == "open-meteo-cams"
     assert hours[0].blh == 260.0
     assert hours[1].pm25_forecast == 24.0
+
+
+@pytest.mark.asyncio
+async def test_openaq_skips_when_api_key_unset() -> None:
+    called = False
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal called
+        called = True
+        return httpx.Response(500)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        adapter = OpenAQAdapter(api_key="", client=client)
+        reading = await adapter.fetch_station_reading("openaq:2501")
+
+    assert reading is None
+    assert called is False

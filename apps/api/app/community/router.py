@@ -45,7 +45,9 @@ class InMemoryCommunityStore:
 
     def _new_code(self) -> str:
         for _ in range(20):
-            code = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(INVITE_CODE_LENGTH))
+            code = "".join(
+                secrets.choice(_CODE_ALPHABET) for _ in range(INVITE_CODE_LENGTH)
+            )
             if code not in self._groups:
                 return code
         raise RuntimeError("Could not allocate invite code.")
@@ -181,7 +183,9 @@ async def create_group(
     await limiter.check(f"community_create:{user_id}", limit=5, window_seconds=60)
     geo = lookup_location(payload.city)
     city_name = geo.city if geo else payload.city.strip()
-    group = store.create_group(owner_id=str(user_id), label=payload.label.strip(), city=city_name)
+    group = store.create_group(
+        owner_id=str(user_id), label=payload.label.strip(), city=city_name
+    )
     return await _to_aggregate(group, user_id=str(user_id), air_service=air_service)
 
 
@@ -213,7 +217,9 @@ async def get_group(
     if group is None:
         raise HTTPException(status_code=404, detail="Group invite code not found.")
     if str(user_id) not in group.members:
-        raise HTTPException(status_code=403, detail="Join this group with its invite code first.")
+        raise HTTPException(
+            status_code=403, detail="Join this group with its invite code first."
+        )
     return await _to_aggregate(group, user_id=str(user_id), air_service=air_service)
 
 
@@ -231,7 +237,9 @@ async def toggle_plan_follow(
         raise HTTPException(status_code=404, detail="Group invite code not found.")
     uid = str(user_id)
     if uid not in group.members:
-        raise HTTPException(status_code=403, detail="Join this group with its invite code first.")
+        raise HTTPException(
+            status_code=403, detail="Join this group with its invite code first."
+        )
     if payload.opted_in:
         group.following_plan.add(uid)
     else:
@@ -239,7 +247,9 @@ async def toggle_plan_follow(
     return await _to_aggregate(group, user_id=uid, air_service=air_service)
 
 
-@router.post("/groups/{invite_code}/challenge", response_model=CommunityGroupAggregateOut)
+@router.post(
+    "/groups/{invite_code}/challenge", response_model=CommunityGroupAggregateOut
+)
 async def toggle_challenge(
     invite_code: str,
     payload: GroupToggleIn,
@@ -253,7 +263,9 @@ async def toggle_challenge(
         raise HTTPException(status_code=404, detail="Group invite code not found.")
     uid = str(user_id)
     if uid not in group.members:
-        raise HTTPException(status_code=403, detail="Join this group with its invite code first.")
+        raise HTTPException(
+            status_code=403, detail="Join this group with its invite code first."
+        )
     if payload.opted_in:
         group.challenge_joined.add(uid)
     else:

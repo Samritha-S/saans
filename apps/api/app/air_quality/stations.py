@@ -91,7 +91,10 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     phi1, phi2 = math.radians(lat1), math.radians(lat2)
     dphi = math.radians(lat2 - lat1)
     dlambda = math.radians(lon2 - lon1)
-    a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
+    a = (
+        math.sin(dphi / 2) ** 2
+        + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
+    )
     return round(2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a)), 2)
 
 
@@ -101,7 +104,9 @@ def resolve_nearest_station_in_memory(
     stations: list[StationInfo] | None = None,
 ) -> ResolvedStation:
     """Find nearest active station using haversine distance."""
-    pool = [s for s in (stations if stations is not None else SEED_STATIONS) if s.active]
+    pool = [
+        s for s in (stations if stations is not None else SEED_STATIONS) if s.active
+    ]
     if not pool:
         return ResolvedStation(station=None, distance_km=None, representativeness="low")
 

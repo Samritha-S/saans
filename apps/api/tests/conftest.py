@@ -14,4 +14,7 @@ def _default_test_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APP_ENV", "test")
     monkeypatch.setenv("JWT_SECRET", _TEST_JWT_SECRET)
     monkeypatch.setenv("PROFILE_ENCRYPTION_KEY", _TEST_FERNET_KEY)
+    monkeypatch.setenv("LLM_API_KEY", "")
+    monkeypatch.setenv("OPENAQ_API_KEY", "")
+    monkeypatch.setenv("WAQI_API_TOKEN", "")
     get_settings.cache_clear()

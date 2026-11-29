@@ -126,10 +126,14 @@ class ToolExecutor:
 
     def execute(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         if name == "calc_exposure":
-            segs = [MicroenvironmentSegment.model_validate(s) for s in arguments["segments"]]
+            segs = [
+                MicroenvironmentSegment.model_validate(s) for s in arguments["segments"]
+            ]
             res = calc_time_weighted_exposure(
                 segs,
-                scenario_label=str(arguments.get("scenario_label", "Time-weighted PM2.5 exposure")),
+                scenario_label=str(
+                    arguments.get("scenario_label", "Time-weighted PM2.5 exposure")
+                ),
                 store=self.store,
             )
             return res.model_dump()
@@ -161,7 +165,9 @@ class ToolExecutor:
 
         if name == "calc_time_above_guideline":
             res = calc_time_above_guideline_avoided(
-                baseline_pm25_hours=[float(x) for x in arguments["baseline_pm25_hours"]],
+                baseline_pm25_hours=[
+                    float(x) for x in arguments["baseline_pm25_hours"]
+                ],
                 plan_pm25_hours=[float(x) for x in arguments["plan_pm25_hours"]],
                 store=self.store,
             )

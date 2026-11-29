@@ -32,7 +32,9 @@ def test_chat_emergency_never_reaches_llm() -> None:
     app.dependency_overrides[get_chat_llm_adapter] = lambda: fake_llm
     client = TestClient(app)
 
-    res = client.post("/v1/chat", json={"message": "My father has chest pain and cannot breathe"})
+    res = client.post(
+        "/v1/chat", json={"message": "My father has chest pain and cannot breathe"}
+    )
     assert res.status_code == 200
     events = _parse_sse(res.text)
     assert events[0][0] == "safety"
@@ -47,7 +49,9 @@ def test_chat_empty_retrieval_returns_no_verified_guidance() -> None:
     app.dependency_overrides[get_chat_llm_adapter] = lambda: fake_llm
     client = TestClient(app)
 
-    res = client.post("/v1/chat", json={"message": "What is the PM2.5 xylophone policy?"})
+    res = client.post(
+        "/v1/chat", json={"message": "What is the PM2.5 xylophone policy?"}
+    )
     assert res.status_code == 200
     events = _parse_sse(res.text)
     text = "".join(d["text"] for ev, d in events if ev == "token")
@@ -70,7 +74,9 @@ def test_chat_rejects_unmatched_numbers_and_uncited_health_claims() -> None:
     app.dependency_overrides[get_chat_llm_adapter] = lambda: bad_number_llm
     client = TestClient(app)
 
-    res = client.post("/v1/chat", json={"message": "What are the health effects of PM2.5?"})
+    res = client.post(
+        "/v1/chat", json={"message": "What are the health effects of PM2.5?"}
+    )
     events = _parse_sse(res.text)
     done_ev = next(d for ev, d in events if ev == "done")
     assert done_ev["used_fallback"] is True
@@ -88,7 +94,9 @@ def test_chat_rejects_unmatched_numbers_and_uncited_health_claims() -> None:
         ]
     )
     app.dependency_overrides[get_chat_llm_adapter] = lambda: uncited_llm
-    res2 = client.post("/v1/chat", json={"message": "What are the health effects of PM2.5?"})
+    res2 = client.post(
+        "/v1/chat", json={"message": "What are the health effects of PM2.5?"}
+    )
     events2 = _parse_sse(res2.text)
     done2 = next(d for ev, d in events2 if ev == "done")
     assert done2["used_fallback"] is True
@@ -374,3 +382,101 @@ def test_guardrail_summary_tracks_live_validator_rejection_rate(
     assert summary["live_answers_rejected"] == 1
     assert summary["live_rejection_rate"] == 0.5
     assert summary["live_rejection_reasons"].get("unprovenanced_number:999") == 1
+
+
+def test_chat_recorded_gemini_response_fixtures() -> None:
+    import httpx
+
+    from app.assistant.llm_adapter import GeminiLLMAdapter
+
+    app = create_app()
+    client = TestClient(app)
+
+    def _make_gemini(payload_text: str) -> GeminiLLMAdapter:
+        body = {
+            "candidates": [{"content": {"parts": [{"text": payload_text}]}}],
+            "usageMetadata": {"promptTokenCount": 100, "candidatesTokenCount": 40},
+        }
+        transport = httpx.MockTransport(lambda _req: httpx.Response(200, json=body))
+        return GeminiLLMAdapter(
+            api_key="fixture-only-key",
+            client=httpx.AsyncClient(transport=transport),
+        )
+
+    retrieved_chunk_id = (
+        get_kb_retriever()
+        .retrieve("What are the health effects of PM2.5?", top_k=4)[0]
+        .chunk.id
+    )
+    # 1. Valid structured JSON referencing a retrieved chunk ID
+    valid_json = json.dumps(
+        {
+            "sentences": [
+                {
+                    "text": "Fine particulate matter increases respiratory and heart risks.",
+                    "kb_chunk_ids": [retrieved_chunk_id],
+                }
+            ],
+            "impact_refs": [],
+            "language": "en",
+        }
+    )
+    app.dependency_overrides[get_chat_llm_adapter] = lambda: _make_gemini(valid_json)
+    res_ok = client.post(
+        "/v1/chat", json={"message": "What are the health effects of PM2.5?"}
+    )
+    events_ok = _parse_sse(res_ok.text)
+    done_ok = next(d for ev, d in events_ok if ev == "done")
+    cites_ok = [d for ev, d in events_ok if ev == "citation"]
+    assert done_ok["used_fallback"] is False
+    assert len(cites_ok) >= 1
+
+    # 2. Malformed JSON falls back cleanly
+    app.dependency_overrides[get_chat_llm_adapter] = lambda: _make_gemini("{bad-json")
+    res_bad = client.post(
+        "/v1/chat", json={"message": "What are the health effects of PM2.5?"}
+    )
+    events_bad = _parse_sse(res_bad.text)
+    done_bad = next(d for ev, d in events_bad if ev == "done")
+    assert done_bad["used_fallback"] is True
+
+    # 3. Missing sources on health claim falls back
+    missing_src = json.dumps(
+        {
+            "sentences": [
+                {"text": "PM2.5 harms asthma and lungs.", "kb_chunk_ids": []}
+            ],
+            "impact_refs": [],
+            "language": "en",
+        }
+    )
+    app.dependency_overrides[get_chat_llm_adapter] = lambda: _make_gemini(missing_src)
+    res_missing = client.post(
+        "/v1/chat", json={"message": "What are the health effects of PM2.5?"}
+    )
+    events_missing = _parse_sse(res_missing.text)
+    done_missing = next(d for ev, d in events_missing if ev == "done")
+    assert done_missing["used_fallback"] is True
+    assert "missing_citation_for_health_claim" in done_missing["validator_reasons"]
+
+    # 4. Hallucinated source ID falls back
+    hallucinated = json.dumps(
+        {
+            "sentences": [
+                {
+                    "text": "Air pollution harms lungs.",
+                    "kb_chunk_ids": ["fake_chunk_999"],
+                }
+            ],
+            "impact_refs": [],
+            "language": "en",
+        }
+    )
+    app.dependency_overrides[get_chat_llm_adapter] = lambda: _make_gemini(hallucinated)
+    res_hal = client.post(
+        "/v1/chat", json={"message": "What are the health effects of PM2.5?"}
+    )
+    events_hal = _parse_sse(res_hal.text)
+    done_hal = next(d for ev, d in events_hal if ev == "done")
+    assert done_hal["used_fallback"] is True
+    assert "invalid_citation:fake_chunk_999" in done_hal["validator_reasons"]

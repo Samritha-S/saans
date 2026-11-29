@@ -16,18 +16,24 @@ from app.planner.rule_engine import DailyPlanContext, generate_candidate_actions
 @pytest.mark.asyncio
 async def test_fake_llm_adapter_generate_stream_and_timeout() -> None:
     adapter = FakeLLMAdapter(
-        responses=[LLMResponse(content="Hello family", input_tokens=10, output_tokens=5)]
+        responses=[
+            LLMResponse(content="Hello family", input_tokens=10, output_tokens=5)
+        ]
     )
     resp = await adapter.generate([LLMMessage(role="user", content="Hi")])
     assert resp.content == "Hello family"
 
     stream_adapter = FakeLLMAdapter(responses=[LLMResponse(content="one two")])
-    chunks = [c async for c in stream_adapter.stream([LLMMessage(role="user", content="Hi")])]
+    chunks = [
+        c async for c in stream_adapter.stream([LLMMessage(role="user", content="Hi")])
+    ]
     assert "".join(chunks).strip() == "one two"
 
     timeout_adapter = FakeLLMAdapter(raise_timeout=True)
     with pytest.raises(TimeoutError):
-        await timeout_adapter.generate([LLMMessage(role="user", content="Hi")], timeout_seconds=1.0)
+        await timeout_adapter.generate(
+            [LLMMessage(role="user", content="Hi")], timeout_seconds=1.0
+        )
 
 
 def test_token_budget_tracker_enforces_daily_limit() -> None:
@@ -80,7 +86,9 @@ def test_rule_engine_prioritizes_sensitive_and_checks_city_feasibility() -> None
     assert "school_run_mask_or_car" in rule_ids
     assert "run_purifier" not in rule_ids
     # Salem has no metro -> suggests bus/carpool instead of metro
-    commute_action = next(a for a in actions if a.rule_id == "commute_shift_metro_or_bus")
+    commute_action = next(
+        a for a in actions if a.rule_id == "commute_shift_metro_or_bus"
+    )
     assert "bus" in commute_action.title.lower()
     assert "metro" not in commute_action.title.lower()
     assert commute_action.why_calc_id is not None
@@ -123,14 +131,18 @@ async def test_chat_stream_helpers_individually() -> None:
     assert early is None
     assert prepend is None
 
-    early_emg, _ = await _run_safety_triage("I cannot breathe and have chest pain", llm, True)
+    early_emg, _ = await _run_safety_triage(
+        "I cannot breathe and have chest pain", llm, True
+    )
     assert early_emg is not None
     assert "emergency" in early_emg[0]
 
     store = CalcResultStore()
     from app.air_quality.router import get_air_quality_service
 
-    city_name, calc_res = await _compute_city_exposure("Salem", get_air_quality_service(), store)
+    city_name, calc_res = await _compute_city_exposure(
+        "Salem", get_air_quality_service(), store
+    )
     assert city_name == "Salem"
     assert calc_res.calc_id in store._items
 

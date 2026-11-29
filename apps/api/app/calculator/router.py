@@ -125,7 +125,9 @@ async def get_weekly_summary(
     score_val = round(score.value or 0.0)
     is_default_or_low = uses_default_hours or score.confidence == "low"
     routine_note = (
-        "Estimate based on a default routine, not your actual day." if is_default_or_low else None
+        "Estimate based on a default routine, not your actual day."
+        if is_default_or_low
+        else None
     )
     share_text = (
         f"Saans Weekly Summary ({city}): completed {completed}/{actions_total} "
@@ -170,7 +172,9 @@ async def get_purifier_suitability(
     room_volume_m3: float = Query(..., gt=0, le=1000),
 ) -> CalcResult:
     """Evaluate purifier ACH against the AHAM room-size rating basis (not a health claim)."""
-    return calc_purifier_suitability(cadr=cadr, room_volume_m3=room_volume_m3, store=store)
+    return calc_purifier_suitability(
+        cadr=cadr, room_volume_m3=room_volume_m3, store=store
+    )
 
 
 @router.get("/calc/{calc_id}", response_model=CalcResult)
@@ -181,5 +185,7 @@ async def get_calc_assumptions(
     """Retrieve stored calculation result and assumptions panel data by calc_id."""
     res = store.get(calc_id)
     if res is None:
-        raise HTTPException(status_code=404, detail=f"Calculation '{calc_id}' not found.")
+        raise HTTPException(
+            status_code=404, detail=f"Calculation '{calc_id}' not found."
+        )
     return res

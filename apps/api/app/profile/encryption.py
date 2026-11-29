@@ -50,14 +50,21 @@ def load_keyring() -> KeyRing:
         try:
             parsed = json.loads(keys_json)
         except json.JSONDecodeError as exc:
-            raise EncryptionConfigError("PROFILE_ENCRYPTION_KEYS_JSON is invalid JSON.") from exc
+            raise EncryptionConfigError(
+                "PROFILE_ENCRYPTION_KEYS_JSON is invalid JSON."
+            ) from exc
         if not isinstance(parsed, dict) or not parsed:
-            raise EncryptionConfigError("PROFILE_ENCRYPTION_KEYS_JSON must be a non-empty map.")
+            raise EncryptionConfigError(
+                "PROFILE_ENCRYPTION_KEYS_JSON must be a non-empty map."
+            )
         for kid, k_val in parsed.items():
             ciphers[str(kid)] = _validate_fernet_key(str(k_val))
 
     active_id = getattr(settings, "profile_encryption_key_id", "k1") or "k1"
-    if settings.profile_encryption_key and settings.profile_encryption_key != _PLACEHOLDER_KEY:
+    if (
+        settings.profile_encryption_key
+        and settings.profile_encryption_key != _PLACEHOLDER_KEY
+    ):
         ciphers[active_id] = _validate_fernet_key(settings.profile_encryption_key)
 
     if active_id not in ciphers:
@@ -83,12 +90,16 @@ def decrypt_bool(ciphertext: str | None) -> bool | None:
     if ciphertext is None:
         return None
     if ":" not in ciphertext:
-        raise EncryptionConfigError("Malformed encrypted sensitivity value (missing key_id).")
+        raise EncryptionConfigError(
+            "Malformed encrypted sensitivity value (missing key_id)."
+        )
     key_id, token = ciphertext.split(":", 1)
     ring = load_keyring()
     cipher = ring.ciphers.get(key_id)
     if cipher is None:
-        raise EncryptionConfigError(f"Unknown encryption key_id '{key_id}' for decryption.")
+        raise EncryptionConfigError(
+            f"Unknown encryption key_id '{key_id}' for decryption."
+        )
     try:
         plain = cipher.decrypt(token.encode("ascii"))
     except InvalidToken as exc:

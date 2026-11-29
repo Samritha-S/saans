@@ -38,7 +38,14 @@ class HealthResponse(BaseModel):
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    validate_security_config(get_settings())
+    cfg = get_settings()
+    validate_security_config(cfg)
+    active_sources = ["open-meteo-modeled"]
+    if cfg.openaq_api_key.strip():
+        active_sources.insert(0, "openaq")
+    if cfg.waqi_api_token.strip():
+        active_sources.insert(-1, "waqi")
+    logger.info("air_quality_sources_active", sources=active_sources)
     await init_shared_http_client()
     try:
         yield
@@ -58,7 +65,9 @@ def create_app() -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
+        allow_origins=[
+            o.strip() for o in settings.cors_origins.split(",") if o.strip()
+        ],
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -98,7 +107,9 @@ def create_app() -> FastAPI:
         response.headers["X-Request-ID"] = req_id
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault(
+            "Referrer-Policy", "strict-origin-when-cross-origin"
+        )
         response.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",

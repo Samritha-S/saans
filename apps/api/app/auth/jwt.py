@@ -51,7 +51,9 @@ def decode_access_token(token: str) -> TokenPayload:
             exp=datetime.fromtimestamp(int(data["exp"]), tz=UTC),
         )
     except (jwt.PyJWTError, KeyError, ValueError) as exc:
-        raise HTTPException(status_code=401, detail="Invalid or expired session token.") from exc
+        raise HTTPException(
+            status_code=401, detail="Invalid or expired session token."
+        ) from exc
 
 
 async def get_current_session(

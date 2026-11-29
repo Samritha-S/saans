@@ -128,9 +128,13 @@ async def get_today_plan(
             outdoor_pm25 = current.reading.pm25
         best, worst = compute_best_worst_windows(hours)
         if best:
-            best_win_str = f"{best.start.strftime('%H:%M')}-{best.end.strftime('%H:%M')}"
+            best_win_str = (
+                f"{best.start.strftime('%H:%M')}-{best.end.strftime('%H:%M')}"
+            )
         if worst:
-            worst_win_str = f"{worst.start.strftime('%H:%M')}-{worst.end.strftime('%H:%M')}"
+            worst_win_str = (
+                f"{worst.start.strftime('%H:%M')}-{worst.end.strftime('%H:%M')}"
+            )
     except Exception as exc:  # noqa: BLE001
         logger.warning("planner_air_quality_fallback", city=geo.city, error=str(exc))
 
@@ -203,8 +207,12 @@ async def update_plan_action_status(
     """Mark a plan action as done, skipped, or pending (enforces owner)."""
     owner = repo.get_action_owner(action_id)
     if owner is not None and not owner.startswith(f"user:{user_id}:"):
-        raise HTTPException(status_code=403, detail="Not authorized to modify this plan action.")
+        raise HTTPException(
+            status_code=403, detail="Not authorized to modify this plan action."
+        )
     updated = repo.update_action_status(action_id, payload.status)
     if updated is None:
-        raise HTTPException(status_code=404, detail=f"Plan action '{action_id}' not found.")
+        raise HTTPException(
+            status_code=404, detail=f"Plan action '{action_id}' not found."
+        )
     return _hydrate_action(updated, store)

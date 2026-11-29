@@ -51,7 +51,9 @@ def register_exception_handlers(app: FastAPI) -> None:
     """Register RFC 7807 exception handlers on the FastAPI application."""
 
     @app.exception_handler(HTTPException)
-    async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
+    async def http_exception_handler(
+        request: Request, exc: HTTPException
+    ) -> JSONResponse:
         return _problem_response(
             status_code=exc.status_code,
             title="HTTP Error",
@@ -82,7 +84,9 @@ def register_exception_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(Exception)
-    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    async def unhandled_exception_handler(
+        request: Request, exc: Exception
+    ) -> JSONResponse:
         logger.exception("unhandled_exception", error=str(exc))
         return _problem_response(
             status_code=500,

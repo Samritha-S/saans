@@ -81,12 +81,16 @@ async def demo_reset_endpoint(
     """Clear in-memory data and reseed the standard Delhi demo household."""
     settings = get_settings()
     if settings.app_env == "production" or settings.llm_api_key.strip():
-        raise HTTPException(status_code=403, detail="Demo reset is disabled outside demo mode.")
+        raise HTTPException(
+            status_code=403, detail="Demo reset is disabled outside demo mode."
+        )
     expected = settings.demo_reset_secret.strip()
     if (
         not expected
         or not x_demo_reset_secret
         or not hmac.compare_digest(x_demo_reset_secret, expected)
     ):
-        raise HTTPException(status_code=403, detail="Invalid or missing demo reset secret.")
+        raise HTTPException(
+            status_code=403, detail="Invalid or missing demo reset secret."
+        )
     return await reset_and_seed_demo()

@@ -44,11 +44,17 @@ class OpenMeteoAdapter:
         }
 
         if self._client is not None:
-            w_resp = await self._client.get(self.weather_url, params=weather_params, timeout=10.0)
-            a_resp = await self._client.get(self.air_url, params=air_params, timeout=10.0)
+            w_resp = await self._client.get(
+                self.weather_url, params=weather_params, timeout=10.0
+            )
+            a_resp = await self._client.get(
+                self.air_url, params=air_params, timeout=10.0
+            )
         else:
             async with httpx.AsyncClient() as client:
-                w_resp = await client.get(self.weather_url, params=weather_params, timeout=10.0)
+                w_resp = await client.get(
+                    self.weather_url, params=weather_params, timeout=10.0
+                )
                 a_resp = await client.get(self.air_url, params=air_params, timeout=10.0)
 
         w_resp.raise_for_status()
@@ -75,7 +81,9 @@ class OpenMeteoAdapter:
         for idx, t_str in enumerate(times):
             dt = datetime.fromisoformat(str(t_str)).replace(tzinfo=UTC)
             pm_raw = pm25_by_time.get(t_str)
-            pm_val = float(pm_raw) if pm_raw is not None and float(pm_raw) >= 0 else None
+            pm_val = (
+                float(pm_raw) if pm_raw is not None and float(pm_raw) >= 0 else None
+            )
             results.append(
                 ForecastHour(
                     cell_id=cell_id,

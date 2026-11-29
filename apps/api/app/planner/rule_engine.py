@@ -73,13 +73,17 @@ def generate_candidate_actions(
         room_volume_m3=ctx.room_volume_m3,
         store=calc_store,
     )
-    indoor_pm = indoor_res.value if indoor_res.value is not None else ctx.outdoor_pm25 * 0.6
+    indoor_pm = (
+        indoor_res.value if indoor_res.value is not None else ctx.outdoor_pm25 * 0.6
+    )
     plan_exp = calc_time_weighted_exposure(
         [
             MicroenvironmentSegment(
                 name="outdoor", pm25=ctx.outdoor_pm25, hours=0.5, activity="light"
             ),
-            MicroenvironmentSegment(name="indoor", pm25=indoor_pm, hours=23.5, activity="rest"),
+            MicroenvironmentSegment(
+                name="indoor", pm25=indoor_pm, hours=23.5, activity="rest"
+            ),
         ],
         store=calc_store,
     )

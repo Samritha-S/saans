@@ -53,7 +53,11 @@ def compute_rolling_naqi(
 
         hourly_buckets: dict[datetime, float] = {}
         for r in sorted_readings:
-            obs = r.observed_at if r.observed_at.tzinfo else r.observed_at.replace(tzinfo=UTC)
+            obs = (
+                r.observed_at
+                if r.observed_at.tzinfo
+                else r.observed_at.replace(tzinfo=UTC)
+            )
             if cutoff <= obs <= ref_time:
                 val = getattr(r, pol)
                 if val is not None:
@@ -67,7 +71,9 @@ def compute_rolling_naqi(
             if latest_val is not None:
                 averaged[pol] = float(latest_val)
                 provisional = True
-                insufficient.append(f"{pol.upper()} ({len(hourly_buckets)}/{min_hours}h)")
+                insufficient.append(
+                    f"{pol.upper()} ({len(hourly_buckets)}/{min_hours}h)"
+                )
             else:
                 averaged[pol] = None
 

@@ -42,7 +42,9 @@ class WaqiAdapter:
             return None
         return self.parse_response(station_id, payload)
 
-    def parse_response(self, station_id: str, payload: dict[str, Any]) -> CanonicalReading | None:
+    def parse_response(
+        self, station_id: str, payload: dict[str, Any]
+    ) -> CanonicalReading | None:
         """Normalize WAQI feed payload to CanonicalReading."""
         data = payload.get("data")
         if not isinstance(data, dict):

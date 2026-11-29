@@ -41,7 +41,9 @@ class NaqiResult:
 
 
 @lru_cache
-def load_breakpoints() -> tuple[str, list[CategoryBand], dict[str, list[BreakpointBand]]]:
+def load_breakpoints() -> (
+    tuple[str, list[CategoryBand], dict[str, list[BreakpointBand]]]
+):
     """Load versioned CPCB NAQI breakpoint tables from YAML."""
     raw: dict[str, Any] = yaml.safe_load(BREAKPOINTS_PATH.read_text(encoding="utf-8"))
     version = str(raw["version"])
@@ -80,7 +82,9 @@ def category_for_aqi(aqi: int) -> str:
 def compute_sub_index(pollutant: str, concentration: float) -> int:
     """Compute CPCB NAQI sub-index for a single pollutant concentration."""
     if concentration < 0:
-        raise ValueError(f"Concentration for {pollutant} cannot be negative: {concentration}")
+        raise ValueError(
+            f"Concentration for {pollutant} cannot be negative: {concentration}"
+        )
 
     _, _, pollutants = load_breakpoints()
     key = pollutant.lower()

@@ -50,6 +50,7 @@ class LLMAdapter(Protocol):
         messages: Sequence[LLMMessage],
         *,
         tools: Sequence[dict[str, Any]] | None = None,
+        response_schema: dict[str, Any] | None = None,
         timeout_seconds: float = 20.0,
     ) -> LLMResponse: ...
 
@@ -132,6 +133,7 @@ class FakeLLMAdapter:
         messages: Sequence[LLMMessage],
         *,
         tools: Sequence[dict[str, Any]] | None = None,
+        response_schema: dict[str, Any] | None = None,
         timeout_seconds: float = 20.0,
     ) -> LLMResponse:
         self.calls.append(list(messages))
@@ -158,7 +160,9 @@ class FakeLLMAdapter:
         tools: Sequence[dict[str, Any]] | None = None,
         timeout_seconds: float = 20.0,
     ) -> AsyncIterator[str]:
-        resp = await self.generate(messages, tools=tools, timeout_seconds=timeout_seconds)
+        resp = await self.generate(
+            messages, tools=tools, timeout_seconds=timeout_seconds
+        )
         for token in resp.content.split(" "):
             yield token + " "
 
@@ -189,6 +193,7 @@ class GeminiLLMAdapter:
         messages: Sequence[LLMMessage],
         *,
         tools: Sequence[dict[str, Any]] | None = None,
+        response_schema: dict[str, Any] | None = None,
         timeout_seconds: float = 20.0,
     ) -> LLMResponse:
         system_parts: list[dict[str, str]] = []
@@ -200,12 +205,16 @@ class GeminiLLMAdapter:
                 role = "model" if msg.role == "assistant" else "user"
                 contents.append({"role": role, "parts": [{"text": msg.content}]})
 
+        generation_config: dict[str, Any] = {
+            "temperature": 0.2,
+            "responseMimeType": "application/json",
+        }
+        if response_schema is not None:
+            generation_config["responseSchema"] = response_schema
+
         body: dict[str, Any] = {
             "contents": contents,
-            "generationConfig": {
-                "temperature": 0.2,
-                "responseMimeType": "application/json",
-            },
+            "generationConfig": generation_config,
         }
         if system_parts:
             body["systemInstruction"] = {"parts": system_parts}
@@ -228,11 +237,17 @@ class GeminiLLMAdapter:
                     resp.raise_for_status()
                     data = resp.json()
         except httpx.HTTPStatusError as exc:
-            raise RuntimeError(f"Gemini API error (HTTP {exc.response.status_code})") from None
+            raise RuntimeError(
+                f"Gemini API error (HTTP {exc.response.status_code})"
+            ) from None
         except httpx.TimeoutException:
-            raise TimeoutError(f"Gemini API request timed out after {timeout_seconds}s") from None
+            raise TimeoutError(
+                f"Gemini API request timed out after {timeout_seconds}s"
+            ) from None
         except Exception as exc:
-            raise RuntimeError(f"Gemini API request failed ({type(exc).__name__})") from None
+            raise RuntimeError(
+                f"Gemini API request failed ({type(exc).__name__})"
+            ) from None
 
         candidates = data.get("candidates") or []
         text = ""
@@ -254,6 +269,8 @@ class GeminiLLMAdapter:
         tools: Sequence[dict[str, Any]] | None = None,
         timeout_seconds: float = 20.0,
     ) -> AsyncIterator[str]:
-        resp = await self.generate(messages, tools=tools, timeout_seconds=timeout_seconds)
+        resp = await self.generate(
+            messages, tools=tools, timeout_seconds=timeout_seconds
+        )
         for token in resp.content.split(" "):
             yield token + " "

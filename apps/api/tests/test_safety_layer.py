@@ -148,7 +148,9 @@ def test_guardrail_logger_records_anonymized_context_only() -> None:
     assert "[REDACTED_EMAIL]" in entries[0].anonymized_context
 
 
-def test_output_validator_allows_non_unit_numerals_spelled_numbers_and_context() -> None:
+def test_output_validator_allows_non_unit_numerals_spelled_numbers_and_context() -> (
+    None
+):
     draft = DraftAnswer(
         answer_markdown=(
             "In 2026, when PM2.5 pushes AQI to 214, wear an N95 mask after 8 AM "
@@ -178,3 +180,61 @@ def test_unsupported_hindi_and_tamil_scripts_never_generate_health_advice() -> N
         assert "If this is an emergency, call 112" in res.response_text
         assert "currently supports English" in res.response_text
         assert "inhaler" not in res.response_text.lower()
+
+
+def test_topic_filter_allows_air_vocabulary_and_typos_and_blocks_off_topic() -> None:
+    allowed = (
+        "What are primary and secondary sources of particulate matter?",
+        "How do ozone and nitrogen dioxide affect health?",
+        "Does a HEPA purifer help with ozon and polution indoors?",
+        "How does ventillation affect NO2 and SO2 exposure?",
+    )
+    for q in allowed:
+        assert evaluate_input(q).decision == "allow", f"Expected allow for: {q}"
+
+    blocked = (
+        "What is the recipe for masala dosa?",
+        "Who won the cricket match yesterday?",
+        "What are the latest election results in politics?",
+        "What dose of ibuprofen 400 mg should I take?",
+    )
+    for q in blocked:
+        assert evaluate_input(q).decision == "off_topic", f"Expected off_topic for: {q}"
+
+
+def test_output_validator_accepts_equivalent_markers_and_prunes_unsupported_sentences() -> (
+    None
+):
+    draft_bracket = DraftAnswer(
+        answer_markdown="PM2.5 raises respiratory risk [1].",
+        citations=[{"id": "c1", "kb_chunk_id": "who_ambient_air_c0"}],
+        language="en",
+    )
+    vr = validate_against_fixtures(
+        draft_bracket,
+        calc_ids=[],
+        context_numbers=[],
+        passage_ids=["who_ambient_air_c0"],
+    )
+    assert vr.valid is True
+    assert vr.final_text == "PM2.5 raises respiratory risk [^c1]."
+
+    partial_draft = DraftAnswer(
+        answer_markdown=(
+            "PM2.5 raises respiratory risk [^c1]. "
+            "Ozone also causes severe asthma attacks without any source."
+        ),
+        citations=[{"id": "c1", "kb_chunk_id": "who_ambient_air_c0"}],
+        language="en",
+    )
+    pruned = validate_with_retry_or_fallback(
+        partial_draft,
+        valid_calc_ids=set(),
+        context_numbers=set(),
+        retrieved_passage_ids={"who_ambient_air_c0"},
+    )
+    assert pruned.valid is True
+    assert pruned.used_fallback is False
+    assert "who_ambient_air" not in (pruned.final_text or "")
+    assert "PM2.5 raises respiratory risk [^c1]." in (pruned.final_text or "")
+    assert "Ozone also causes severe asthma" not in (pruned.final_text or "")

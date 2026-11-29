@@ -24,7 +24,9 @@ class User(Base):
 
     __tablename__ = "users"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -50,7 +52,9 @@ class Consent(Base):
 
     __tablename__ = "consents"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),
@@ -72,7 +76,9 @@ class Household(Base):
 
     __tablename__ = "households"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),
@@ -92,7 +98,9 @@ class Member(Base):
 
     __tablename__ = "members"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
     household_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("households.id", ondelete="CASCADE"),
@@ -115,7 +123,9 @@ class Lifestyle(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
-    commute_modes: Mapped[list[str]] = mapped_column(ARRAY(String), default=list, nullable=False)
+    commute_modes: Mapped[list[str]] = mapped_column(
+        ARRAY(String), default=list, nullable=False
+    )
     wfh_days: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     cooking_fuel: Mapped[str | None] = mapped_column(String(32), nullable=True)
     home_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
@@ -132,7 +142,9 @@ class Location(Base):
 
     __tablename__ = "locations"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),
@@ -176,7 +188,9 @@ class AqReading(Base):
     station_id: Mapped[str] = mapped_column(
         String(128), ForeignKey("stations.id", ondelete="CASCADE"), primary_key=True
     )
-    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    observed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), primary_key=True
+    )
     aqi: Mapped[int | None] = mapped_column(Integer, nullable=True)
     pm25: Mapped[float | None] = mapped_column(Numeric(10, 2), nullable=True)
     pm10: Mapped[float | None] = mapped_column(Numeric(10, 2), nullable=True)
@@ -194,8 +208,12 @@ class WeatherForecast(Base):
     __tablename__ = "weather_forecast"
 
     cell_id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    forecast_for: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
-    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    forecast_for: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), primary_key=True
+    )
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), primary_key=True
+    )
     temp: Mapped[float | None] = mapped_column(Numeric(6, 2), nullable=True)
     rh: Mapped[float | None] = mapped_column(Numeric(6, 2), nullable=True)
     wind_speed: Mapped[float | None] = mapped_column(Numeric(6, 2), nullable=True)

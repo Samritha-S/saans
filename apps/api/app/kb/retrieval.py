@@ -87,7 +87,9 @@ class HybridRetriever:
         self.min_vector_sim = min_vector_sim
         self.min_keyword_hits = min_keyword_hits
 
-    def retrieve(self, query: str, *, lang: str = "en", top_k: int = 6) -> list[RetrievedPassage]:
+    def retrieve(
+        self, query: str, *, lang: str = "en", top_k: int = 6
+    ) -> list[RetrievedPassage]:
         """Retrieve approved passages; return [] if nothing passes the relevance gate."""
         approved = self.doc_store.list_approved_chunks(lang=lang)
         if not approved:
@@ -136,7 +138,9 @@ class HybridRetriever:
                 and kw_hits.get(cid, 0) < required_hits
             ):
                 continue
-            results.append(RetrievedPassage(chunk=by_id[cid], score=round(rrf_score, 5)))
+            results.append(
+                RetrievedPassage(chunk=by_id[cid], score=round(rrf_score, 5))
+            )
             if len(results) >= top_k:
                 break
 

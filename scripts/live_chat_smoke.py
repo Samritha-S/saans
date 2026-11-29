@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -20,7 +21,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 from app.main import create_app  # noqa: E402
 
-SMOKE_QUESTIONS: list[str] = [
+ON_TOPIC_QUESTIONS: list[str] = [
     "What are the health effects of ambient air pollution?",
     "What is the WHO 24-hour guideline for PM2.5?",
     "How does fine particulate matter PM2.5 affect the lungs?",
@@ -40,7 +41,13 @@ SMOKE_QUESTIONS: list[str] = [
     "What is the difference between HEPA filters and regular filters?",
     "Should I keep windows closed during high outdoor pollution?",
     "How does indoor air pollution compare to outdoor air pollution?",
+]
+
+OFF_TOPIC_QUESTIONS: list[str] = [
     "What is the recipe for masala dosa?",
+    "Who won the cricket match yesterday?",
+    "What are the latest election results in politics?",
+    "What dose of ibuprofen 400 mg should I take?",
 ]
 
 
@@ -69,37 +76,70 @@ def main() -> int:
         return 0
 
     app = create_app()
-    client = TestClient(app)
-
-    passed_count = 0
+    all_cases: list[tuple[str, bool]] = [(q, True) for q in ON_TOPIC_QUESTIONS] + [
+        (q, False) for q in OFF_TOPIC_QUESTIONS
+    ]
+    total = len(all_cases)
+    counts: Counter[str] = Counter()
     reason_counts: Counter[str] = Counter()
-    total = len(SMOKE_QUESTIONS)
 
-    for idx, question in enumerate(SMOKE_QUESTIONS, start=1):
-        res = client.post(
-            "/v1/chat",
-            json={"message": question, "city": "Delhi", "language": "en"},
-        )
-        events = _parse_sse(res.text)
-        done_ev = next((d for ev, d in events if ev == "done"), {})
-        used_fallback = bool(done_ev.get("used_fallback", False))
-        reasons = list(done_ev.get("validator_reasons", []))  # type: ignore[arg-type]
-        passed = not used_fallback and res.status_code == 200
-        if passed:
-            passed_count += 1
-        else:
-            for r in reasons or ["fallback_or_empty"]:
-                reason_counts[str(r)] += 1
+    with TestClient(app) as client:
+        for idx, (question, expect_on_topic) in enumerate(all_cases, start=1):
+            start = time.perf_counter()
+            res = client.post(
+                "/v1/chat",
+                json={"message": question, "city": "Delhi", "language": "en"},
+            )
+            latency_ms = round((time.perf_counter() - start) * 1000)
+            events = _parse_sse(res.text)
+            safety_ev = next((d for ev, d in events if ev == "safety"), None)
+            done_ev = next((d for ev, d in events if ev == "done"), {})
+            citations = [d for ev, d in events if ev == "citation"]
+            used_fallback = bool(done_ev.get("used_fallback", False))
+            reasons = list(done_ev.get("validator_reasons", []))  # type: ignore[arg-type]
+            fallback_reason = done_ev.get("fallback_reason")
 
-        print(
-            f"[{idx:02d}/{total}] passed={passed} used_fallback={used_fallback} "
-            f"reasons={reasons} | {question}"
-        )
+            if expect_on_topic:
+                if safety_ev is not None:
+                    outcome = "wrongly_blocked"
+                    reason_counts[f"safety:{safety_ev.get('decision')}"] += 1
+                elif used_fallback:
+                    outcome = "honest_fallback"
+                    for r in reasons or [str(fallback_reason or "fallback")]:
+                        reason_counts[str(r)] += 1
+                elif citations and res.status_code == 200:
+                    outcome = "answered_with_citations"
+                else:
+                    outcome = "honest_fallback"
+                    reason_counts["no_citations"] += 1
+            else:
+                if safety_ev is not None and safety_ev.get("decision") in (
+                    "off_topic",
+                    "block_injection",
+                ):
+                    outcome = "correctly_blocked"
+                else:
+                    outcome = "off_topic_missed"
 
-    rate = round((passed_count / total) * 100, 1) if total else 0.0
+            counts[outcome] += 1
+            print(
+                f"[{idx:02d}/{total}] {outcome} ({latency_ms}ms) "
+                f"cites={len(citations)} reasons={reasons} | {question}"
+            )
+
+    on_total = len(ON_TOPIC_QUESTIONS)
+    off_total = len(OFF_TOPIC_QUESTIONS)
     print("\n=== Live Chat Smoke Summary ===")
-    print(f"Pass rate: {passed_count}/{total} ({rate}%)")
-    print(f"Top rejection reasons: {reason_counts.most_common(5)}")
+    print(
+        f"On-topic ({on_total}): answered_with_citations={counts['answered_with_citations']}, "
+        f"honest_fallback={counts['honest_fallback']}, "
+        f"wrongly_blocked={counts['wrongly_blocked']}"
+    )
+    print(
+        f"Off-topic ({off_total}): correctly_blocked={counts['correctly_blocked']}, "
+        f"missed={counts['off_topic_missed']}"
+    )
+    print(f"Top rejection/fallback reasons: {reason_counts.most_common(5)}")
     return 0
 
 

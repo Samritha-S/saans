@@ -40,7 +40,11 @@ class ConstantsRegistry:
 
     def unverified_factual_keys(self) -> list[str]:
         """Return keys of factual/definitional constants with verified=False."""
-        return [k for k, e in self.entries.items() if e.type != "product_choice" and not e.verified]
+        return [
+            k
+            for k, e in self.entries.items()
+            if e.type != "product_choice" and not e.verified
+        ]
 
 
 @lru_cache

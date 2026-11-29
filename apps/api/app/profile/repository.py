@@ -147,7 +147,11 @@ class InMemoryProfileRepository:
             for loc in locations:
                 lat = loc.lat if loc.precise or loc.lat is None else round(loc.lat, 2)
                 lon = loc.lon if loc.precise or loc.lon is None else round(loc.lon, 2)
-                cell = make_cell_id(lat, lon) if lat is not None and lon is not None else None
+                cell = (
+                    make_cell_id(lat, lon)
+                    if lat is not None and lon is not None
+                    else None
+                )
                 stored_locs.append(
                     LocationOut(
                         id=uuid4(),

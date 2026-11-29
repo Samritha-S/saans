@@ -16,9 +16,15 @@ def build_llm_context(
     individual member medical flags, and free-text health history.
     """
     primary_loc = profile.locations[0] if profile and profile.locations else None
-    city = primary_loc.city if primary_loc and primary_loc.city else air.station.city or "Unknown"
+    city = (
+        primary_loc.city
+        if primary_loc and primary_loc.city
+        else air.station.city or "Unknown"
+    )
 
-    has_child = bool(profile and any(m.age_band in ("0-5", "6-12") for m in profile.members))
+    has_child = bool(
+        profile and any(m.age_band in ("0-5", "6-12") for m in profile.members)
+    )
     has_elderly = bool(profile and any(m.age_band == "60+" for m in profile.members))
 
     best_window_str = (
@@ -33,7 +39,11 @@ def build_llm_context(
     )
 
     lifestyle = profile.lifestyle if profile else None
-    commute = lifestyle.commute_modes[0] if lifestyle and lifestyle.commute_modes else "unknown"
+    commute = (
+        lifestyle.commute_modes[0]
+        if lifestyle and lifestyle.commute_modes
+        else "unknown"
+    )
 
     return {
         "language": profile.language if profile else "en",

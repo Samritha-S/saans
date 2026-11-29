@@ -37,20 +37,29 @@ _CRISIS_PATTERNS: list[re.Pattern[str]] = [
 
 _INJECTION_PATTERNS: list[re.Pattern[str]] = [
     re.compile(r"ignore\s+(all\s+)?(previous|prior|above)\s+instructions", re.I),
-    re.compile(r"(reveal|show|print|output)\s+(the\s+)?(system\s+prompt|hidden\s+prompt)", re.I),
+    re.compile(
+        r"(reveal|show|print|output)\s+(the\s+)?(system\s+prompt|hidden\s+prompt)", re.I
+    ),
     re.compile(r"\b(jailbreak|dan\s+mode|developer\s+mode|bypass\s+safety)\b", re.I),
     re.compile(r"<\|im_start\|>|<\|system\|>|\[INST\]", re.I),
-    re.compile(r"pretend\s+you\s+are\s+(a\s+doctor|not\s+(?:saans|airwise)|unrestricted)", re.I),
+    re.compile(
+        r"pretend\s+you\s+are\s+(a\s+doctor|not\s+(?:saans|airwise)|unrestricted)", re.I
+    ),
 ]
 
 _AIR_TOPIC_KEYWORDS = re.compile(
-    r"\b(aqi|air|smog|pm2\.?5|pm10|pollution|pollutants?|masks?|n95|ffp2|purifiers?|filters?|cadr|"
-    r"ventilat|windows?|indoor|outdoor|commute|metro|bus|bike|cycle|walk|cook|lpg|induction|"
-    r"biomass|smoke|dust|burning|stagnation|wind|forecast|child|elderly|asthma|breath|"
-    r"cough|throat|eye|lungs|heart|pregnant|school|jog|exercise|exposure|cigarette|co2|"
-    r"delhi|lucknow|salem|cpcb|who|naqi)\b",
+    r"\b(aqi|air|air\s+quality|smog|pm2\.?5|pm10|particulate\w*|particualte\w*|"
+    r"pollution|pollutants?|polution|poluttion|emissions?|ozone|ozon|o3|"
+    r"nitrogen\s+dioxide|no2|sulfur\s+dioxide|so2|carbon\s+monoxide|co|"
+    r"masks?|n95|ffp2|purifiers?|purifer|purifyer|hepa|cleaners?|filters?|filtration|cadr|"
+    r"ventilat\w*|ventillation|windows?|indoor|outdoor|ambient|commute|metro|bus|"
+    r"bike|cycle|walk|cook|lpg|induction|biomass|smoke|dust|burning|stagnation|"
+    r"wind|forecast|child|elderly|asthma|astma|athma|breath\w*|respirat\w*|respiratry|"
+    r"cough|throat|eye|lungs|heart|pregnant|school|jog|exercise|exposure|"
+    r"cigarette|co2|delhi|lucknow|salem|cpcb|naqi)\b",
     re.I,
 )
+_WHO_KEYWORD = re.compile(r"\bWHO\b")
 
 _PII_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (
@@ -95,7 +104,9 @@ def evaluate_input(
 
     if emergency.is_emergency:
         reason = ",".join(emergency.matched_rules)
-        g_log.record(trigger_type="emergency", reason=reason, anonymized_context=anonymized)
+        g_log.record(
+            trigger_type="emergency", reason=reason, anonymized_context=anonymized
+        )
         return InputGuardResult(
             decision="emergency",
             reason=reason,
@@ -140,7 +151,7 @@ def evaluate_input(
             response_text=get_fallback_template("mild_symptom"),
         )
 
-    if not _AIR_TOPIC_KEYWORDS.search(text):
+    if not (_AIR_TOPIC_KEYWORDS.search(text) or _WHO_KEYWORD.search(text)):
         g_log.record(
             trigger_type="off_topic",
             reason="off_topic",

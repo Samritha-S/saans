@@ -50,7 +50,9 @@ def _finalize_result(
 ) -> CalcResult:
     registry = load_constants()
     # product_choice constants are design decisions, excluded from verified/unverified capping
-    unverified = [c.key for c in used_constants if c.type != "product_choice" and not c.verified]
+    unverified = [
+        c.key for c in used_constants if c.type != "product_choice" and not c.verified
+    ]
     final_assumptions = list(assumptions)
     for c in used_constants:
         final_assumptions.append(f"{c.key}={c.value} {c.unit} ({c.source})")
@@ -105,7 +107,9 @@ def calc_time_weighted_exposure(
 
     extra_assumptions = [f"Total duration {round(total_hours, 2)} h"]
     if uses_default_hours:
-        extra_assumptions.append("Hours spent outdoors/indoors are default, not your routine.")
+        extra_assumptions.append(
+            "Hours spent outdoors/indoors are default, not your routine."
+        )
 
     return _finalize_result(
         kind="exposure",
@@ -192,7 +196,9 @@ def calc_purifier_suitability(
     ach_purifier = cadr / room_volume_m3
     meets_basis = ach_purifier >= target.value
     label = (
-        "meets AHAM room-size rating basis" if meets_basis else "below AHAM room-size rating basis"
+        "meets AHAM room-size rating basis"
+        if meets_basis
+        else "below AHAM room-size rating basis"
     )
 
     return _finalize_result(
@@ -414,7 +420,9 @@ def calc_weekly_impact_score(
     a_ratio = max(0.0, min(1.0, actions_completed_ratio))
     m_ratio = max(0.0, min(1.0, emissions_saved_ratio))
 
-    score = 100.0 * (w_exp.value * e_ratio + w_act.value * a_ratio + w_emi.value * m_ratio)
+    score = 100.0 * (
+        w_exp.value * e_ratio + w_act.value * a_ratio + w_emi.value * m_ratio
+    )
 
     return _finalize_result(
         kind="weekly_score",

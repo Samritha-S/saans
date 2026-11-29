@@ -24,11 +24,11 @@ class OpenAQAdapter:
 
     async def fetch_station_reading(self, station_id: str) -> CanonicalReading | None:
         """Fetch latest measurements for an OpenAQ location ID."""
+        if not self.api_key.strip():
+            return None
         # OpenAQ station IDs are prefixed in our DB as 'openaq:<id>'
         raw_id = station_id.split(":", 1)[-1]
-        headers: dict[str, str] = {}
-        if self.api_key:
-            headers["X-API-Key"] = self.api_key
+        headers: dict[str, str] = {"X-API-Key": self.api_key}
 
         url = f"{self.base_url}/locations/{raw_id}/latest"
         if self._client is not None:
@@ -43,7 +43,9 @@ class OpenAQAdapter:
         payload: dict[str, Any] = resp.json()
         return self.parse_response(station_id, payload)
 
-    def parse_response(self, station_id: str, payload: dict[str, Any]) -> CanonicalReading | None:
+    def parse_response(
+        self, station_id: str, payload: dict[str, Any]
+    ) -> CanonicalReading | None:
         """Normalize OpenAQ v3 /latest payload to CanonicalReading."""
         results = payload.get("results") or []
         if not results:
@@ -60,7 +62,9 @@ class OpenAQAdapter:
         latest_dt: datetime | None = None
 
         for item in results:
-            param = str(item.get("parameter", {}).get("name") or item.get("parameter", "")).lower()
+            param = str(
+                item.get("parameter", {}).get("name") or item.get("parameter", "")
+            ).lower()
             val = item.get("value")
             if val is None or float(val) < 0:
                 continue

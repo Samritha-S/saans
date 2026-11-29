@@ -24,7 +24,12 @@ from app.profile.schemas import (
 def derive_sensitivity_level(members: list[MemberOut]) -> SensitivityLevel:
     """Derive household sensitivity level from member age bands and health flags."""
     for m in members:
-        if m.age_band in ("0-5", "6-12", "60+") or m.pregnant or m.respiratory or m.cardiac:
+        if (
+            m.age_band in ("0-5", "6-12", "60+")
+            or m.pregnant
+            or m.respiratory
+            or m.cardiac
+        ):
             return "elevated"
     return "general"
 
@@ -60,13 +65,17 @@ class ProfileService:
         )
         return user, device_secret
 
-    async def verify_device_secret(self, user_id: UUID, device_secret: str) -> StoredUser:
+    async def verify_device_secret(
+        self, user_id: UUID, device_secret: str
+    ) -> StoredUser:
         user = await self.repo.get_user(user_id)
         if user is None or user.device_secret_hash is None:
             raise HTTPException(status_code=401, detail="Invalid or revoked session.")
         candidate = hash_device_secret(device_secret)
         if not hmac.compare_digest(candidate, user.device_secret_hash):
-            raise HTTPException(status_code=401, detail="Invalid or revoked device secret.")
+            raise HTTPException(
+                status_code=401, detail="Invalid or revoked device secret."
+            )
         return user
 
     async def record_consent(self, user_id: UUID, consent: ConsentIn) -> ConsentOut:
@@ -94,7 +103,9 @@ class ProfileService:
             raise HTTPException(status_code=404, detail="User not found.")
         return self._to_profile_out(user)
 
-    async def update_profile(self, user_id: UUID, payload: ProfileUpdateIn) -> ProfileOut:
+    async def update_profile(
+        self, user_id: UUID, payload: ProfileUpdateIn
+    ) -> ProfileOut:
         user = await self.repo.get_user(user_id)
         if user is None:
             raise HTTPException(status_code=404, detail="User not found.")
@@ -117,10 +128,14 @@ class ProfileService:
             encrypted_members: list[StoredMember] = []
         else:
             has_sensitivity_flags = any(
-                m.pregnant is not None or m.respiratory is not None or m.cardiac is not None
+                m.pregnant is not None
+                or m.respiratory is not None
+                or m.cardiac is not None
                 for m in payload.members
             )
-            if has_sensitivity_flags and not _has_active_consent(consents, "health_sensitivity"):
+            if has_sensitivity_flags and not _has_active_consent(
+                consents, "health_sensitivity"
+            ):
                 raise HTTPException(
                     status_code=403,
                     detail=(
@@ -161,7 +176,9 @@ class ProfileService:
         deleted = await self.repo.delete_user_cascade(user_id)
         if not deleted:
             raise HTTPException(status_code=404, detail="User not found.")
-        return DeleteProfileOut(deleted=True, user_id=user_id, backup_purge_within_days=30)
+        return DeleteProfileOut(
+            deleted=True, user_id=user_id, backup_purge_within_days=30
+        )
 
     def _to_profile_out(self, user: StoredUser) -> ProfileOut:
         members_out = [
