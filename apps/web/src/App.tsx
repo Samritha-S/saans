@@ -37,6 +37,9 @@ const MoreScreen = lazy(() =>
 const ChatScreen = lazy(() =>
   import('./components/ChatScreen').then((m) => ({ default: m.ChatScreen })),
 );
+const CommunityScreen = lazy(() =>
+  import('./components/CommunityScreen').then((m) => ({ default: m.CommunityScreen })),
+);
 
 const CACHED_AIR_KEY = 'airwise_cached_air';
 const CACHED_PLAN_KEY = 'airwise_cached_plan';
@@ -45,7 +48,7 @@ const SETUP_DONE_KEY = 'airwise_setup_done';
 const PREFS_KEY = 'airwise_prefs';
 
 type PrimaryTab = 'today' | 'plan' | 'ask' | 'impact' | 'more';
-type SubView = PrimaryTab | 'indoor' | 'onboarding' | 'settings';
+type SubView = PrimaryTab | 'indoor' | 'onboarding' | 'settings' | 'community';
 type TextSize = 'normal' | 'large' | 'xlarge';
 
 function routeFromHash(): SubView {
@@ -57,7 +60,8 @@ function routeFromHash(): SubView {
     hash === 'more' ||
     hash === 'indoor' ||
     hash === 'onboarding' ||
-    hash === 'settings'
+    hash === 'settings' ||
+    hash === 'community'
   ) {
     return hash;
   }
@@ -297,7 +301,9 @@ export function App() {
     : FIXTURE_DAILY_IMPACT;
 
   const activePrimary: PrimaryTab =
-    route === 'indoor' || route === 'onboarding' || route === 'settings' ? 'more' : route;
+    route === 'indoor' || route === 'onboarding' || route === 'settings' || route === 'community'
+      ? 'more'
+      : route;
 
   const navItems: Array<{ key: PrimaryTab; label: string; icon: React.ReactNode }> = [
     { key: 'today', label: 'Today', icon: <IconToday size={20} /> },
@@ -469,6 +475,11 @@ export function App() {
                   />
                 </Suspense>
               )}
+              {route === 'community' && (
+                <Suspense fallback={<p>Loading neighbourhood group…</p>}>
+                  <CommunityScreen city={profile.city} onBack={() => navigateTo('more')} />
+                </Suspense>
+              )}
               {route === 'settings' && (
                 <Suspense fallback={<p>Loading settings…</p>}>
                   <SettingsScreen
@@ -485,6 +496,7 @@ export function App() {
                         localStorage.removeItem(LOCAL_PROFILE_KEY);
                         localStorage.removeItem(SETUP_DONE_KEY);
                         localStorage.removeItem(PREFS_KEY);
+                        localStorage.removeItem('airwise_community_code');
                       } catch {
                         // Ignore
                       }

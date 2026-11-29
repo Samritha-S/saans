@@ -284,3 +284,67 @@ export async function fetchWeeklySummary(
   if (!res.ok) throw new Error(`Weekly summary failed (${res.status})`);
   return (await res.json()) as ApiWeeklySummary;
 }
+
+export interface ApiCommunityGroup {
+  invite_code: string;
+  label: string;
+  city: string;
+  member_count: number;
+  avg_aqi: number | null;
+  following_plan_count: number;
+  challenge_title: string;
+  challenge_participants: number;
+  user_following_plan: boolean;
+  user_joined_challenge: boolean;
+}
+
+export async function createCommunityGroup(
+  label: string,
+  city: string,
+): Promise<ApiCommunityGroup> {
+  const res = await authFetch('/v1/community/groups', {
+    method: 'POST',
+    body: JSON.stringify({ label, city }),
+  });
+  if (!res.ok) throw new Error(`Create group failed (${res.status})`);
+  return (await res.json()) as ApiCommunityGroup;
+}
+
+export async function joinCommunityGroup(inviteCode: string): Promise<ApiCommunityGroup> {
+  const res = await authFetch('/v1/community/groups/join', {
+    method: 'POST',
+    body: JSON.stringify({ invite_code: inviteCode }),
+  });
+  if (!res.ok) throw new Error(`Join group failed (${res.status})`);
+  return (await res.json()) as ApiCommunityGroup;
+}
+
+export async function fetchCommunityGroup(inviteCode: string): Promise<ApiCommunityGroup> {
+  const res = await authFetch(`/v1/community/groups/${encodeURIComponent(inviteCode)}`);
+  if (!res.ok) throw new Error(`Fetch group failed (${res.status})`);
+  return (await res.json()) as ApiCommunityGroup;
+}
+
+export async function toggleCommunityPlan(
+  inviteCode: string,
+  optedIn: boolean,
+): Promise<ApiCommunityGroup> {
+  const res = await authFetch(`/v1/community/groups/${encodeURIComponent(inviteCode)}/plan`, {
+    method: 'POST',
+    body: JSON.stringify({ opted_in: optedIn }),
+  });
+  if (!res.ok) throw new Error(`Update plan count failed (${res.status})`);
+  return (await res.json()) as ApiCommunityGroup;
+}
+
+export async function toggleCommunityChallenge(
+  inviteCode: string,
+  optedIn: boolean,
+): Promise<ApiCommunityGroup> {
+  const res = await authFetch(`/v1/community/groups/${encodeURIComponent(inviteCode)}/challenge`, {
+    method: 'POST',
+    body: JSON.stringify({ opted_in: optedIn }),
+  });
+  if (!res.ok) throw new Error(`Update challenge failed (${res.status})`);
+  return (await res.json()) as ApiCommunityGroup;
+}

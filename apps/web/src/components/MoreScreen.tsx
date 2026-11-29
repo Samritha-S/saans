@@ -8,7 +8,7 @@ interface MoreScreenProps {
   onTextSizeChange: (size: 'normal' | 'large' | 'xlarge') => void;
   onToggleHighContrast: () => void;
   onToggleSimpleMode: () => void;
-  onNavigateSubView: (view: 'indoor' | 'onboarding' | 'settings') => void;
+  onNavigateSubView: (view: 'indoor' | 'onboarding' | 'settings' | 'community') => void;
 }
 
 export function MoreScreen({
@@ -49,12 +49,44 @@ export function MoreScreen({
         <li>
           <button
             type="button"
+            onClick={() => onNavigateSubView('community')}
+            className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent py-3 text-left text-ink"
+          >
+            <div>
+              <div className="font-bold">Neighbourhood group</div>
+              <div className="text-[15px] text-ink-2">
+                Aggregate AQI totals and no-burn week challenge (no names)
+              </div>
+            </div>
+            <IconChevronRight size={18} />
+          </button>
+        </li>
+
+        <li>
+          <button
+            type="button"
             onClick={() => onNavigateSubView('settings')}
             className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent py-3 text-left text-ink"
           >
             <div>
               <div className="font-bold">Alerts</div>
               <div className="text-[15px] text-ink-2">AQI threshold, quiet hours and daily cap</div>
+            </div>
+            <IconChevronRight size={18} />
+          </button>
+        </li>
+
+        <li>
+          <button
+            type="button"
+            onClick={() => onNavigateSubView('community')}
+            className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent py-3 text-left text-ink"
+          >
+            <div>
+              <div className="font-bold">Neighbourhood group</div>
+              <div className="text-[15px] text-ink-2">
+                Aggregate AQI totals and no-burn week challenge (no names)
+              </div>
             </div>
             <IconChevronRight size={18} />
           </button>

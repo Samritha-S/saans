@@ -13,6 +13,7 @@ from app.assistant.router import router as chat_router
 from app.auth.router import router as auth_router
 from app.calculator.router import router as impact_router
 from app.calculator.router import summary_router
+from app.community.router import router as community_router
 from app.core.config import get_settings, validate_security_config
 from app.core.errors import register_exception_handlers
 from app.core.http_client import close_shared_http_client, init_shared_http_client
@@ -72,6 +73,7 @@ def create_app() -> FastAPI:
     app.include_router(plan_router)
     app.include_router(chat_router)
     app.include_router(alerts_router)
+    app.include_router(community_router)
     app.include_router(demo_router)
 
     @app.middleware("http")
