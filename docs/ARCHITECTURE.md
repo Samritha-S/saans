@@ -27,7 +27,9 @@ flowchart LR
 5. **Output Validator & Guardrail Logger:** Rejects unprovenanced numbers, uncited health claims, dosage advice, or diagnosis phrasing, falling back to pre-reviewed templates and tracking the live rejection rate.
 
 ## 3. Known Limits
-- **In-memory storage:** Profiles, consents, plans, and alert subscriptions reset when the API restarts (use `.\scripts\demo_reset.ps1` to reseed the standard Delhi household).
+- **In-memory storage:** Profiles, consents, plans, alert subscriptions, and neighbourhood community groups run in memory by default and reset when the API restarts (`SqlAlchemyProfileRepository` is retained as the Postgres roadmap adapter; use `.\scripts\demo_reset.ps1` to reseed the standard Delhi household).
+- **Per-user ownership & k-anonymity:** `/v1/profile/*`, `/v1/plan/*`, `/v1/alerts/*`, and `/v1/community/*` enforce per-user JWT ownership; neighbourhood groups require at least 5 members before aggregate counts are shown.
+- **Shared HTTP pooling:** Outbound adapters (`OpenAQAdapter`, `WaqiAdapter`, `OpenMeteoAdapter`, `GeminiLLMAdapter`) share a bounded `httpx.AsyncClient` managed in FastAPI lifespan (`apps/api/app/core/http_client.py`).
 - **No live push delivery yet:** Alert subscriptions, thresholds (`100` elevated / `200` general), `22:00–06:00` quiet hours, and `3/day` caps run in memory without VAPID sending.
-- **Demo mode by default:** Chat shows `"Demo mode, scripted answers"` unless `LLM_API_KEY` is set in `apps/api/.env`.
+- **Demo mode by default:** Chat shows `"Demo mode: scripted answers."` unless `LLM_API_KEY` is set in `apps/api/.env`.
 - **Unverified constants & draft KB:** `measured_literature` constants remain `verified: false`, `kb/drafts/` guides are excluded until reviewed, and the chat assistant supports English only.
