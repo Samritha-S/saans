@@ -7,8 +7,14 @@ import {
   toggleCommunityPlan,
   type ApiCommunityGroup,
 } from '../api/client';
+import {
+  STORAGE_KEYS,
+  readStorageItem,
+  removeStorageItem,
+  writeStorageItem,
+} from '../utils/storage';
 
-export const COMMUNITY_CODE_KEY = 'saans_community_code';
+export const COMMUNITY_CODE_KEY = STORAGE_KEYS.COMMUNITY_CODE;
 
 interface CommunityScreenProps {
   city: string;
@@ -24,12 +30,7 @@ export function CommunityScreen({ city, onBack }: CommunityScreenProps) {
 
   useEffect(() => {
     let cancelled = false;
-    let savedCode: string | null = null;
-    try {
-      savedCode = localStorage.getItem(COMMUNITY_CODE_KEY);
-    } catch {
-      savedCode = null;
-    }
+    const savedCode = readStorageItem(COMMUNITY_CODE_KEY);
     if (!savedCode) return;
     fetchCommunityGroup(savedCode)
       .then((g) => {
@@ -44,11 +45,7 @@ export function CommunityScreen({ city, onBack }: CommunityScreenProps) {
   }, []);
 
   function saveCode(code: string) {
-    try {
-      localStorage.setItem(COMMUNITY_CODE_KEY, code);
-    } catch {
-      // Ignore storage errors
-    }
+    writeStorageItem(COMMUNITY_CODE_KEY, code);
   }
 
   async function handleCreate(e: FormEvent) {
@@ -119,11 +116,7 @@ export function CommunityScreen({ city, onBack }: CommunityScreenProps) {
   }
 
   function handleLeaveLocal() {
-    try {
-      localStorage.removeItem(COMMUNITY_CODE_KEY);
-    } catch {
-      // Ignore
-    }
+    removeStorageItem(COMMUNITY_CODE_KEY);
     setGroup(null);
     setStatus('Left group on this device.');
   }

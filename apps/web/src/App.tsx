@@ -1,21 +1,21 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import {
-  fetchCurrentAir,
-  fetchDailyImpact,
-  fetchForecast,
-  fetchTodayPlan,
-  updatePlanActionStatus,
-  type ApiDailyImpact,
-  type ApiDailyPlan,
-} from './api/client';
 import { IconAsk, IconImpact, IconMore, IconPlan, IconToday } from './components/Icons';
 import { TodayScreen } from './components/TodayScreen';
 import { OfflineLine } from './components/ui/OfflineLine';
-import { FIXTURE_AIR, FIXTURE_DAILY_IMPACT, makeFixtureForecast } from './data/fixtures';
+import { FIXTURE_DAILY_IMPACT } from './data/fixtures';
 import { t } from './i18n';
-import type { CurrentAirData, ForecastData, OnboardingProfile } from './types/saans';
+import type { OnboardingProfile } from './types/saans';
 import { formatTimeIST, formatWindowRangeIST } from './utils/ist';
-import { migrateLegacyStorage } from './utils/storage';
+import {
+  STORAGE_KEYS,
+  migrateLegacyStorage,
+  readStorageItem,
+  readStorageJson,
+  removeStorageItem,
+  writeStorageItem,
+  writeStorageJson,
+} from './utils/storage';
+import { useDashboardData } from './utils/useDashboardData';
 
 const PlanScreen = lazy(() =>
   import('./components/PlanScreen').then((m) => ({ default: m.PlanScreen })),
@@ -42,33 +42,32 @@ const CommunityScreen = lazy(() =>
   import('./components/CommunityScreen').then((m) => ({ default: m.CommunityScreen })),
 );
 
-const CACHED_AIR_KEY = 'saans_cached_air';
-const CACHED_PLAN_KEY = 'saans_cached_plan';
-const LOCAL_PROFILE_KEY = 'saans_local_profile';
-const SETUP_DONE_KEY = 'saans_setup_done';
-const PREFS_KEY = 'saans_prefs';
-
 migrateLegacyStorage();
 
 type PrimaryTab = 'today' | 'plan' | 'ask' | 'impact' | 'more';
 type SubView = PrimaryTab | 'indoor' | 'onboarding' | 'settings' | 'community';
 type TextSize = 'normal' | 'large' | 'xlarge';
 
+interface StoredPrefs {
+  textSize?: TextSize;
+  highContrast?: boolean;
+  simpleMode?: boolean;
+}
+
+const VALID_SUBVIEWS: ReadonlySet<string> = new Set([
+  'plan',
+  'ask',
+  'impact',
+  'more',
+  'indoor',
+  'onboarding',
+  'settings',
+  'community',
+]);
+
 function routeFromHash(): SubView {
   const hash = window.location.hash.replace('#', '').toLowerCase();
-  if (
-    hash === 'plan' ||
-    hash === 'ask' ||
-    hash === 'impact' ||
-    hash === 'more' ||
-    hash === 'indoor' ||
-    hash === 'onboarding' ||
-    hash === 'settings' ||
-    hash === 'community'
-  ) {
-    return hash;
-  }
-  return 'today';
+  return VALID_SUBVIEWS.has(hash) ? (hash as SubView) : 'today';
 }
 
 const DEFAULT_PROFILE: OnboardingProfile = {
@@ -86,66 +85,47 @@ const DEFAULT_PROFILE: OnboardingProfile = {
   sensitivityLevel: 'general',
 };
 
+const NAV_ITEMS: ReadonlyArray<{ key: PrimaryTab; label: string; icon: React.ReactNode }> = [
+  { key: 'today', label: 'Today', icon: <IconToday size={20} /> },
+  { key: 'plan', label: 'Plan', icon: <IconPlan size={20} /> },
+  { key: 'ask', label: 'Ask', icon: <IconAsk size={20} /> },
+  { key: 'impact', label: 'Impact', icon: <IconImpact size={20} /> },
+  { key: 'more', label: 'More', icon: <IconMore size={20} /> },
+];
+
 export function App() {
   const [route, setRoute] = useState<SubView>(() => routeFromHash());
   const [profile, setProfile] = useState<OnboardingProfile>(() => {
-    try {
-      const raw = localStorage.getItem(LOCAL_PROFILE_KEY);
-      if (raw) return { ...DEFAULT_PROFILE, ...(JSON.parse(raw) as Partial<OnboardingProfile>) };
-    } catch {
-      // Ignore storage errors
-    }
-    return DEFAULT_PROFILE;
+    const saved = readStorageJson<Partial<OnboardingProfile>>(STORAGE_KEYS.LOCAL_PROFILE);
+    return saved ? { ...DEFAULT_PROFILE, ...saved } : DEFAULT_PROFILE;
   });
-  const [setupDone, setSetupDone] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(SETUP_DONE_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const [textSize, setTextSize] = useState<TextSize>(() => {
-    try {
-      const raw = localStorage.getItem(PREFS_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { textSize?: TextSize };
-        if (parsed.textSize) return parsed.textSize;
-      }
-    } catch {
-      // Ignore
-    }
-    return 'normal';
-  });
-  const [highContrast, setHighContrast] = useState(() => {
-    try {
-      const raw = localStorage.getItem(PREFS_KEY);
-      if (raw) return Boolean((JSON.parse(raw) as { highContrast?: boolean }).highContrast);
-    } catch {
-      // Ignore
-    }
-    return false;
-  });
-  const [simpleMode, setSimpleMode] = useState(() => {
-    try {
-      const raw = localStorage.getItem(PREFS_KEY);
-      if (raw) return Boolean((JSON.parse(raw) as { simpleMode?: boolean }).simpleMode);
-    } catch {
-      // Ignore
-    }
-    return false;
-  });
-
-  const [air, setAir] = useState<CurrentAirData>(() => FIXTURE_AIR.Delhi);
-  const [forecast, setForecast] = useState<ForecastData>(() => makeFixtureForecast('Delhi'));
-  const [dailyImpact, setDailyImpact] = useState<ApiDailyImpact | null>(null);
-  const [plan, setPlan] = useState<ApiDailyPlan | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [offlineCached, setOfflineCached] = useState(false);
+  const [setupDone, setSetupDone] = useState<boolean>(
+    () => readStorageItem(STORAGE_KEYS.SETUP_DONE) === 'true',
+  );
+  const [textSize, setTextSize] = useState<TextSize>(
+    () => readStorageJson<StoredPrefs>(STORAGE_KEYS.PREFS)?.textSize ?? 'normal',
+  );
+  const [highContrast, setHighContrast] = useState(() =>
+    Boolean(readStorageJson<StoredPrefs>(STORAGE_KEYS.PREFS)?.highContrast),
+  );
+  const [simpleMode, setSimpleMode] = useState(() =>
+    Boolean(readStorageJson<StoredPrefs>(STORAGE_KEYS.PREFS)?.simpleMode),
+  );
   const [isOffline, setIsOffline] = useState(
     typeof navigator !== 'undefined' ? !navigator.onLine : false,
   );
-  const [cachedAtMs, setCachedAtMs] = useState<number>(() => Date.now());
+
+  const {
+    air,
+    forecast,
+    dailyImpact,
+    plan,
+    loading,
+    error,
+    offlineCached,
+    cachedAtMs,
+    handleActionStatus,
+  } = useDashboardData(profile);
 
   function navigateTo(next: SubView) {
     setRoute(next);
@@ -175,116 +155,12 @@ export function App() {
     document.documentElement.dataset.textSize = textSize;
     document.documentElement.dataset.contrast = highContrast ? 'high' : 'normal';
     document.documentElement.dataset.simple = simpleMode ? 'true' : 'false';
-    try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify({ textSize, highContrast, simpleMode }));
-    } catch {
-      // Ignore
-    }
+    writeStorageJson(STORAGE_KEYS.PREFS, { textSize, highContrast, simpleMode });
   }, [textSize, highContrast, simpleMode]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(LOCAL_PROFILE_KEY, JSON.stringify(profile));
-    } catch {
-      // Ignore
-    }
+    writeStorageJson(STORAGE_KEYS.LOCAL_PROFILE, profile);
   }, [profile]);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function loadData() {
-      setError(null);
-      try {
-        const initialPm25 = (FIXTURE_AIR[profile.city] ?? FIXTURE_AIR.Delhi).pollutants.pm25 ?? 90;
-        const [liveAir, liveForecast, livePlan, initialImpact] = await Promise.all([
-          fetchCurrentAir(profile.city),
-          fetchForecast(profile.city),
-          fetchTodayPlan({
-            city: profile.city,
-            sensitivityLevel: profile.sensitivityLevel,
-            hasChild: profile.members.some((m) => m.ageBand === '0-5' || m.ageBand === '6-12'),
-            hasElderly: profile.members.some((m) => m.ageBand === '60+'),
-            hasPurifier: profile.hasPurifier,
-            commuteMode: profile.commuteMode,
-            cookingFuel: profile.cookingFuel,
-            budgetBand: profile.budgetBand,
-          }),
-          fetchDailyImpact(initialPm25, Math.round(initialPm25 * 0.45)),
-        ]);
-        if (cancelled) return;
-        const pm25 = liveAir.pollutants.pm25 ?? 90;
-        const liveImpact =
-          pm25 !== initialPm25
-            ? await fetchDailyImpact(pm25, Math.round(pm25 * 0.45))
-            : initialImpact;
-        if (cancelled) return;
-        const nowMs = Date.now();
-        setAir(liveAir);
-        setForecast(liveForecast);
-        setDailyImpact(liveImpact);
-        setPlan(livePlan);
-        setOfflineCached(false);
-        setCachedAtMs(nowMs);
-        try {
-          localStorage.setItem(CACHED_AIR_KEY, JSON.stringify({ data: liveAir, cachedAt: nowMs }));
-          localStorage.setItem(
-            CACHED_PLAN_KEY,
-            JSON.stringify({ data: livePlan, cachedAt: nowMs }),
-          );
-        } catch {
-          // Ignore storage quota errors
-        }
-      } catch {
-        if (cancelled) return;
-        try {
-          const rawAir = localStorage.getItem(CACHED_AIR_KEY);
-          if (rawAir) {
-            const parsedAir = JSON.parse(rawAir) as { data: CurrentAirData; cachedAt: number };
-            setAir(parsedAir.data);
-            setCachedAtMs(parsedAir.cachedAt);
-          } else {
-            setAir(FIXTURE_AIR[profile.city] ?? FIXTURE_AIR.Delhi);
-          }
-          const rawPlan = localStorage.getItem(CACHED_PLAN_KEY);
-          if (rawPlan) {
-            const parsedPlan = JSON.parse(rawPlan) as { data: ApiDailyPlan; cachedAt: number };
-            setPlan(parsedPlan.data);
-          }
-        } catch {
-          setAir(FIXTURE_AIR[profile.city] ?? FIXTURE_AIR.Delhi);
-        }
-        setForecast(makeFixtureForecast(profile.city));
-        setOfflineCached(true);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    void loadData();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    profile.city,
-    profile.sensitivityLevel,
-    profile.hasPurifier,
-    profile.commuteMode,
-    profile.cookingFuel,
-    profile.budgetBand,
-    profile.members,
-  ]);
-
-  async function handleActionStatus(actionId: string, status: 'done' | 'skipped' | 'pending') {
-    if (!plan) return;
-    setPlan({
-      ...plan,
-      actions: plan.actions.map((a) => (a.id === actionId ? { ...a, status } : a)),
-    });
-    try {
-      await updatePlanActionStatus(actionId, status);
-    } catch {
-      // Optimistic local state retained when offline
-    }
-  }
 
   const impactSummary = dailyImpact
     ? {
@@ -300,14 +176,6 @@ export function App() {
     route === 'indoor' || route === 'onboarding' || route === 'settings' || route === 'community'
       ? 'more'
       : route;
-
-  const navItems: Array<{ key: PrimaryTab; label: string; icon: React.ReactNode }> = [
-    { key: 'today', label: 'Today', icon: <IconToday size={20} /> },
-    { key: 'plan', label: 'Plan', icon: <IconPlan size={20} /> },
-    { key: 'ask', label: 'Ask', icon: <IconAsk size={20} /> },
-    { key: 'impact', label: 'Impact', icon: <IconImpact size={20} /> },
-    { key: 'more', label: 'More', icon: <IconMore size={20} /> },
-  ];
 
   const hasSensitive =
     profile.sensitivityLevel === 'elevated' ||
@@ -349,7 +217,7 @@ export function App() {
             Plan your family&apos;s day around the air.
           </p>
         </div>
-        {navItems.map((item) => {
+        {NAV_ITEMS.map((item) => {
           const isActive = activePrimary === item.key;
           return (
             <button
@@ -473,21 +341,13 @@ export function App() {
                     bestWindowText={bestWindowText}
                     onSkip={() => {
                       setSetupDone(true);
-                      try {
-                        localStorage.setItem(SETUP_DONE_KEY, 'true');
-                      } catch {
-                        // Ignore
-                      }
+                      writeStorageItem(STORAGE_KEYS.SETUP_DONE, 'true');
                       navigateTo('today');
                     }}
                     onComplete={(next) => {
                       setProfile(next);
                       setSetupDone(true);
-                      try {
-                        localStorage.setItem(SETUP_DONE_KEY, 'true');
-                      } catch {
-                        // Ignore
-                      }
+                      writeStorageItem(STORAGE_KEYS.SETUP_DONE, 'true');
                       navigateTo('today');
                     }}
                   />
@@ -510,14 +370,10 @@ export function App() {
                       setTextSize('normal');
                       setHighContrast(false);
                       setSimpleMode(false);
-                      try {
-                        localStorage.removeItem(LOCAL_PROFILE_KEY);
-                        localStorage.removeItem(SETUP_DONE_KEY);
-                        localStorage.removeItem(PREFS_KEY);
-                        localStorage.removeItem('saans_community_code');
-                      } catch {
-                        // Ignore
-                      }
+                      removeStorageItem(STORAGE_KEYS.LOCAL_PROFILE);
+                      removeStorageItem(STORAGE_KEYS.SETUP_DONE);
+                      removeStorageItem(STORAGE_KEYS.PREFS);
+                      removeStorageItem(STORAGE_KEYS.COMMUNITY_CODE);
                     }}
                   />
                 </Suspense>

@@ -1,8 +1,14 @@
 import type { CurrentAirData, ForecastData } from '../types/saans';
-import { migrateLegacyStorage } from '../utils/storage';
+import {
+  STORAGE_KEYS,
+  migrateLegacyStorage,
+  readStorageJson,
+  removeStorageItem,
+  writeStorageJson,
+} from '../utils/storage';
 
 // Single documented storage location for anonymous device-secret continuity (see docs/client-auth.md)
-export const DEVICE_SESSION_STORAGE_KEY = 'saans_device_session';
+export const DEVICE_SESSION_STORAGE_KEY = STORAGE_KEYS.DEVICE_SESSION;
 migrateLegacyStorage();
 
 export interface DeviceSession {
@@ -65,28 +71,15 @@ export interface ConsentRecord {
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
 
 function loadSession(): DeviceSession | null {
-  try {
-    const raw = localStorage.getItem(DEVICE_SESSION_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as DeviceSession) : null;
-  } catch {
-    return null;
-  }
+  return readStorageJson<DeviceSession>(DEVICE_SESSION_STORAGE_KEY);
 }
 
 function saveSession(session: DeviceSession): void {
-  try {
-    localStorage.setItem(DEVICE_SESSION_STORAGE_KEY, JSON.stringify(session));
-  } catch {
-    // Ignore storage quota errors in restricted environments
-  }
+  writeStorageJson(DEVICE_SESSION_STORAGE_KEY, session);
 }
 
 export function clearDeviceSession(): void {
-  try {
-    localStorage.removeItem(DEVICE_SESSION_STORAGE_KEY);
-  } catch {
-    // Ignore
-  }
+  removeStorageItem(DEVICE_SESSION_STORAGE_KEY);
 }
 
 export async function ensureAnonymousSession(): Promise<DeviceSession> {

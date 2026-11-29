@@ -6,6 +6,7 @@ import {
   updateRemoteProfile,
 } from '../api/client';
 import type { OnboardingProfile } from '../types/saans';
+import { STORAGE_KEYS, removeStorageItem } from '../utils/storage';
 
 interface SettingsScreenProps {
   profile: OnboardingProfile;
@@ -117,13 +118,9 @@ export function SettingsScreen({
     } catch {
       // Clear local session even if server unreachable
     }
-    try {
-      localStorage.removeItem('saans_cached_air');
-      localStorage.removeItem('saans_cached_plan');
-      localStorage.removeItem('saans_manual_indoor_pm25');
-    } catch {
-      // Ignore storage errors
-    }
+    removeStorageItem(STORAGE_KEYS.CACHED_AIR);
+    removeStorageItem(STORAGE_KEYS.CACHED_PLAN);
+    removeStorageItem(STORAGE_KEYS.MANUAL_INDOOR_PM25);
     setConfirmDelete(false);
     setExportedJson(null);
     setCity('Delhi');

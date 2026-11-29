@@ -1,15 +1,50 @@
 import { IconChevronRight } from './Icons';
 import { Expander } from './ui/Expander';
 
+type SubViewTarget = 'indoor' | 'onboarding' | 'settings' | 'community';
+type TextSize = 'normal' | 'large' | 'xlarge';
+
 interface MoreScreenProps {
-  textSize: 'normal' | 'large' | 'xlarge';
+  textSize: TextSize;
   highContrast: boolean;
   simpleMode: boolean;
-  onTextSizeChange: (size: 'normal' | 'large' | 'xlarge') => void;
+  onTextSizeChange: (size: TextSize) => void;
   onToggleHighContrast: () => void;
   onToggleSimpleMode: () => void;
-  onNavigateSubView: (view: 'indoor' | 'onboarding' | 'settings' | 'community') => void;
+  onNavigateSubView: (view: SubViewTarget) => void;
 }
+
+const SUBVIEW_ROWS: ReadonlyArray<{
+  key: string;
+  target: SubViewTarget;
+  title: string;
+  subtitle: string;
+}> = [
+  {
+    key: 'indoor',
+    target: 'indoor',
+    title: 'Indoor',
+    subtitle: 'Home summary, purifier size check and indoor reading',
+  },
+  {
+    key: 'community',
+    target: 'community',
+    title: 'Neighbourhood group',
+    subtitle: 'Aggregate AQI totals and no-burn week challenge (no names)',
+  },
+  {
+    key: 'alerts',
+    target: 'settings',
+    title: 'Alerts',
+    subtitle: 'AQI threshold, quiet hours and daily cap',
+  },
+  {
+    key: 'settings',
+    target: 'settings',
+    title: 'Settings and Privacy',
+    subtitle: 'Profile, consent switches, export and delete data',
+  },
+];
 
 export function MoreScreen({
   textSize,
@@ -30,83 +65,21 @@ export function MoreScreen({
       </h1>
 
       <ul className="m-0 list-none divide-y divide-rule border-t border-b border-rule p-0">
-        <li>
-          <button
-            type="button"
-            onClick={() => onNavigateSubView('indoor')}
-            className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent py-3 text-left text-ink"
-          >
-            <div>
-              <div className="font-bold">Indoor</div>
-              <div className="text-[15px] text-ink-2">
-                Home summary, purifier size check and indoor reading
+        {SUBVIEW_ROWS.map((row) => (
+          <li key={row.key}>
+            <button
+              type="button"
+              onClick={() => onNavigateSubView(row.target)}
+              className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent py-3 text-left text-ink"
+            >
+              <div>
+                <div className="font-bold">{row.title}</div>
+                <div className="text-[15px] text-ink-2">{row.subtitle}</div>
               </div>
-            </div>
-            <IconChevronRight size={18} />
-          </button>
-        </li>
-
-        <li>
-          <button
-            type="button"
-            onClick={() => onNavigateSubView('community')}
-            className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent py-3 text-left text-ink"
-          >
-            <div>
-              <div className="font-bold">Neighbourhood group</div>
-              <div className="text-[15px] text-ink-2">
-                Aggregate AQI totals and no-burn week challenge (no names)
-              </div>
-            </div>
-            <IconChevronRight size={18} />
-          </button>
-        </li>
-
-        <li>
-          <button
-            type="button"
-            onClick={() => onNavigateSubView('settings')}
-            className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent py-3 text-left text-ink"
-          >
-            <div>
-              <div className="font-bold">Alerts</div>
-              <div className="text-[15px] text-ink-2">AQI threshold, quiet hours and daily cap</div>
-            </div>
-            <IconChevronRight size={18} />
-          </button>
-        </li>
-
-        <li>
-          <button
-            type="button"
-            onClick={() => onNavigateSubView('community')}
-            className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent py-3 text-left text-ink"
-          >
-            <div>
-              <div className="font-bold">Neighbourhood group</div>
-              <div className="text-[15px] text-ink-2">
-                Aggregate AQI totals and no-burn week challenge (no names)
-              </div>
-            </div>
-            <IconChevronRight size={18} />
-          </button>
-        </li>
-
-        <li>
-          <button
-            type="button"
-            onClick={() => onNavigateSubView('settings')}
-            className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent py-3 text-left text-ink"
-          >
-            <div>
-              <div className="font-bold">Settings and Privacy</div>
-              <div className="text-[15px] text-ink-2">
-                Profile, consent switches, export and delete data
-              </div>
-            </div>
-            <IconChevronRight size={18} />
-          </button>
-        </li>
+              <IconChevronRight size={18} />
+            </button>
+          </li>
+        ))}
 
         <li className="flex min-h-14 items-center justify-between gap-3 py-3">
           <label htmlFor="more-language-select" className="font-bold text-ink">
@@ -136,7 +109,7 @@ export function MoreScreen({
             id="more-text-size-select"
             aria-label="Text size"
             value={textSize}
-            onChange={(e) => onTextSizeChange(e.target.value as 'normal' | 'large' | 'xlarge')}
+            onChange={(e) => onTextSizeChange(e.target.value as TextSize)}
             className="min-h-12 border border-rule bg-paper px-3 text-[15px] text-ink"
           >
             <option value="normal">Normal</option>

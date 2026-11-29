@@ -84,78 +84,6 @@ export function IconChevronDown(props: IconProps) {
   );
 }
 
-export function IconWindow(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <rect x="4" y="4" width="16" height="16" />
-      <path d="M12 4v16M4 12h16" />
-    </SvgIcon>
-  );
-}
-
-export function IconMask(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path d="M4 10h16v5c0 3-4 5-8 5s-8-2-8-5v-5z" />
-      <path d="M4 11L2 9M20 11l2-2" />
-    </SvgIcon>
-  );
-}
-
-export function IconWalk(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <circle cx="12" cy="5" r="2" />
-      <path d="M12 7v6l-3 7M12 13l3 7M8 11l4-2 4 2" />
-    </SvgIcon>
-  );
-}
-
-export function IconHome(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path d="M3 11l9-8 9 8v10H3V11z" />
-      <path d="M9 21v-6h6v6" />
-    </SvgIcon>
-  );
-}
-
-export function IconClock(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" />
-    </SvgIcon>
-  );
-}
-
-export function IconLocation(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path d="M12 21s-6-6-6-11a6 6 0 1 1 12 0c0 5-6 11-6 11z" />
-      <circle cx="12" cy="10" r="2" />
-    </SvgIcon>
-  );
-}
-
-export function IconPurifier(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <rect x="6" y="3" width="12" height="18" />
-      <path d="M9 8h6M9 12h6M10 17h4" />
-    </SvgIcon>
-  );
-}
-
-export function IconAlert(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path d="M12 3l9 16H3L12 3z" />
-      <path d="M12 10v4M12 17h.01" />
-    </SvgIcon>
-  );
-}
-
 export function IconOffline(props: IconProps) {
   return (
     <SvgIcon {...props}>
@@ -172,27 +100,10 @@ export function IconPhone(props: IconProps) {
   );
 }
 
-export function IconCheck(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path d="M5 12l5 5L20 7" />
-    </SvgIcon>
-  );
-}
-
 export function IconClose(props: IconProps) {
   return (
     <SvgIcon {...props}>
       <path d="M6 6l12 12M18 6L6 18" />
-    </SvgIcon>
-  );
-}
-
-export function IconInfo(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 11v5M12 8h.01" />
     </SvgIcon>
   );
 }

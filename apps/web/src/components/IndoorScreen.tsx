@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { fetchPurifierSuitability, type ApiCalcResult } from '../api/client';
 import type { BudgetBand } from '../types/saans';
+import { STORAGE_KEYS, readStorageJson, writeStorageJson } from '../utils/storage';
 import { Expander } from './ui/Expander';
 
-const MANUAL_INDOOR_KEY = 'saans_manual_indoor_pm25';
+const MANUAL_INDOOR_KEY = STORAGE_KEYS.MANUAL_INDOOR_PM25;
+const AHAM_TARGET_ACH = 4.8;
 
 interface ManualReading {
   pm25: number;
@@ -24,12 +26,7 @@ interface IndoorTip {
 }
 
 function loadManualReading(): ManualReading | null {
-  try {
-    const raw = localStorage.getItem(MANUAL_INDOOR_KEY);
-    return raw ? (JSON.parse(raw) as ManualReading) : null;
-  } catch {
-    return null;
-  }
+  return readStorageJson<ManualReading>(MANUAL_INDOOR_KEY);
 }
 
 export function IndoorScreen({ hasPurifier, budgetBand, outdoorPm25 = null }: IndoorScreenProps) {
@@ -90,7 +87,7 @@ export function IndoorScreen({ hasPurifier, budgetBand, outdoorPm25 = null }: In
       setPurifierResult(res);
     } catch {
       const ach = cadrNum / volNum;
-      const meets = ach >= 4.8;
+      const meets = ach >= AHAM_TARGET_ACH;
       setPurifierResult({
         value: Math.round(ach * 100) / 100,
         unit: 'ACH',
@@ -121,16 +118,12 @@ export function IndoorScreen({ hasPurifier, budgetBand, outdoorPm25 = null }: In
     };
     setSavedReading(next);
     setManualPm25('');
-    try {
-      localStorage.setItem(MANUAL_INDOOR_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage quota errors
-    }
+    writeStorageJson(MANUAL_INDOOR_KEY, next);
   }
 
   const meetsRating =
     purifierResult?.metadata?.meets_aham_basis === true ||
-    (purifierResult?.value != null && purifierResult.value >= 4.8);
+    (purifierResult?.value != null && purifierResult.value >= AHAM_TARGET_ACH);
 
   return (
     <div className="grid gap-6 py-2">
