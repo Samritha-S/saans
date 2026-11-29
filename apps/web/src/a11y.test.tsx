@@ -147,3 +147,61 @@ describe('Accessibility and Offline PWA', () => {
     expect(sendBtn.disabled).toBe(true);
   });
 });
+
+describe('Keyboard navigation and reduced motion', () => {
+  it('provides a skip link to #main-content and keyboard-accessible tabs', async () => {
+    const { container } = render(<App />);
+    const skipLink = screen.getByRole('link', { name: /skip to main content/i });
+    expect(skipLink.getAttribute('href')).toBe('#main-content');
+    const main = container.querySelector('#main-content');
+    expect(main).not.toBeNull();
+
+    const nav = screen.getByRole('navigation', { name: /primary/i });
+    const buttons = nav.querySelectorAll('button');
+    expect(buttons.length).toBe(5);
+    buttons[1].focus();
+    expect(document.activeElement).toBe(buttons[1]);
+  });
+
+  it('closes Sheet dialog when Escape is pressed', async () => {
+    const { Sheet } = await import('./components/ui/Sheet');
+    const onClose = vi.fn();
+    render(
+      <Sheet open title="Keyboard Sheet" onClose={onClose}>
+        <button type="button">Inside sheet</button>
+      </Sheet>,
+    );
+    const dialog = screen.getByRole('dialog', { name: /keyboard sheet/i });
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders cleanly when prefers-reduced-motion: reduce is active', () => {
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: (query: string) => ({
+        matches: query.includes('prefers-reduced-motion: reduce'),
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }),
+    });
+    try {
+      render(<App />);
+      expect(window.matchMedia('(prefers-reduced-motion: reduce)').matches).toBe(true);
+      expect(screen.getByRole('navigation', { name: /primary/i })).toBeTruthy();
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        value: originalMatchMedia,
+      });
+    }
+  });
+});
