@@ -28,6 +28,7 @@ GenAI assistant helping families navigate severe winter smog and urban air pollu
 - **Children's Data (under 13):** Households containing members in the `0-5` or `6-12` age bands default to **on-device storage** for member records. Server-side persistence of member data for under-13 children is skipped unless `child_data_confirmed=true` (explicit parental/guardian confirmation) is provided.
 - **Anonymous-First:** Users can browse AQI and maintain a local/anonymous session using a client-held device secret that mints short-lived (60-minute) JWTs.
 - **Coarse Location & Encrypted Sensitivity:** Locations are coarsened to ~1.1 km grid cells by default, and health-sensitivity flags are encrypted at the application level with `key_id` rotation and fail-closed key validation.
+- **Prototype Storage:** Profiles, consents, plans, alerts, and neighbourhood groups run in memory by default (`InMemoryProfileRepository`). `SqlAlchemyProfileRepository` (`apps/api/app/profile/repository.py`) is retained as the Postgres roadmap adapter.
 
 ## Safety Evaluation Note
 

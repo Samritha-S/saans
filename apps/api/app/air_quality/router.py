@@ -12,6 +12,7 @@ from app.air_quality.geocoding import lookup_location, make_cell_id, parse_cell_
 from app.air_quality.ingestion import AirQualityService
 from app.air_quality.schemas import ForecastHour
 from app.core.config import get_settings
+from app.core.http_client import get_shared_http_client
 
 router = APIRouter(prefix="/v1/air", tags=["air-quality"])
 
@@ -84,12 +85,19 @@ class GeocodeResponse(BaseModel):
 
 @lru_cache
 def get_air_quality_service() -> AirQualityService:
-    """Return singleton AirQualityService."""
+    """Return singleton AirQualityService using the shared httpx.AsyncClient."""
     settings = get_settings()
+    client = get_shared_http_client()
     return AirQualityService(
-        primary_adapter=OpenAQAdapter(api_key=getattr(settings, "openaq_api_key", "")),
-        secondary_adapter=WaqiAdapter(token=getattr(settings, "waqi_api_token", "")),
-        forecast_adapter=OpenMeteoAdapter(),
+        primary_adapter=OpenAQAdapter(
+            api_key=getattr(settings, "openaq_api_key", ""),
+            client=client,
+        ),
+        secondary_adapter=WaqiAdapter(
+            token=getattr(settings, "waqi_api_token", ""),
+            client=client,
+        ),
+        forecast_adapter=OpenMeteoAdapter(client=client),
     )
 
 

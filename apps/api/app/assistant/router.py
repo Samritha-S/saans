@@ -20,6 +20,7 @@ from app.assistant.llm_adapter import (
     TokenBudgetTracker,
 )
 from app.assistant.prompts import PROMPT_VERSION, load_prompt, render_answer_with_calcs
+from app.assistant.tools import TOOL_DEFINITIONS, ToolExecutor
 from app.auth.router import get_rate_limiter
 from app.calculator.constants import load_constants
 from app.calculator.formulas import (
@@ -29,6 +30,7 @@ from app.calculator.formulas import (
 )
 from app.calculator.models import MicroenvironmentSegment
 from app.core.config import get_settings
+from app.core.http_client import get_shared_http_client
 from app.core.rate_limit import RateLimiter
 from app.kb.ingest import load_approved_kb_from_disk
 from app.kb.retrieval import HybridRetriever
@@ -70,6 +72,7 @@ def get_chat_llm_adapter() -> FakeLLMAdapter | GeminiLLMAdapter:
         return GeminiLLMAdapter(
             api_key=settings.llm_api_key.strip(),
             model_name=settings.llm_model,
+            client=get_shared_http_client(),
         )
     return FakeLLMAdapter()
 
@@ -265,13 +268,30 @@ async def chat_stream(
             )
 
         try:
+            messages = [
+                LLMMessage(role="system", content=system_prompt),
+                LLMMessage(role="user", content=user_prompt),
+            ]
             raw_resp = await llm.generate(
-                [
-                    LLMMessage(role="system", content=system_prompt),
-                    LLMMessage(role="user", content=user_prompt),
-                ]
+                messages,
+                tools=None if is_demo else TOOL_DEFINITIONS,
             )
             budget_tracker.record_usage(user_key, raw_resp.input_tokens + raw_resp.output_tokens)
+            if raw_resp.tool_calls and not is_demo:
+                executor = ToolExecutor(store=calc_store)
+                tool_outputs = [
+                    executor.execute(tc.name, tc.arguments) for tc in raw_resp.tool_calls
+                ]
+                messages.append(
+                    LLMMessage(
+                        role="user",
+                        content=f"TOOL_RESULTS: {json.dumps(tool_outputs)}",
+                    )
+                )
+                raw_resp = await llm.generate(messages)
+                budget_tracker.record_usage(
+                    user_key, raw_resp.input_tokens + raw_resp.output_tokens
+                )
             raw_content = raw_resp.content
         except Exception:  # noqa: BLE001
             raw_content = ""

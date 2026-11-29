@@ -15,6 +15,7 @@ from app.calculator.router import router as impact_router
 from app.calculator.router import summary_router
 from app.core.config import get_settings, validate_security_config
 from app.core.errors import register_exception_handlers
+from app.core.http_client import close_shared_http_client, init_shared_http_client
 from app.core.logging import configure_logging, get_logger, request_id_ctx
 from app.demo_reset import demo_router
 from app.planner.router import router as plan_router
@@ -37,7 +38,11 @@ class HealthResponse(BaseModel):
 @asynccontextmanager
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     validate_security_config(get_settings())
-    yield
+    await init_shared_http_client()
+    try:
+        yield
+    finally:
+        await close_shared_http_client()
 
 
 def create_app() -> FastAPI:

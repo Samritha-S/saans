@@ -173,11 +173,13 @@ class GeminiLLMAdapter:
         api_key: str,
         *,
         model_name: str = "gemini-2.5-flash",
+        client: httpx.AsyncClient | None = None,
     ) -> None:
         if not api_key.strip():
             raise ValueError("Gemini API key must be non-empty.")
         self._api_key = api_key.strip()
         self.model_name = model_name
+        self._client = client
 
     def __repr__(self) -> str:
         return f"GeminiLLMAdapter(model_name={self.model_name!r}, api_key='***')"
@@ -214,10 +216,17 @@ class GeminiLLMAdapter:
             "x-goog-api-key": self._api_key,
         }
         try:
-            async with httpx.AsyncClient(timeout=timeout_seconds) as client:
-                resp = await client.post(url, headers=headers, json=body)
+            if self._client is not None:
+                resp = await self._client.post(
+                    url, headers=headers, json=body, timeout=timeout_seconds
+                )
                 resp.raise_for_status()
                 data = resp.json()
+            else:
+                async with httpx.AsyncClient(timeout=timeout_seconds) as client:
+                    resp = await client.post(url, headers=headers, json=body)
+                    resp.raise_for_status()
+                    data = resp.json()
         except httpx.HTTPStatusError as exc:
             raise RuntimeError(f"Gemini API error (HTTP {exc.response.status_code})") from None
         except httpx.TimeoutException:

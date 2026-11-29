@@ -11,7 +11,6 @@ from pydantic import BaseModel
 from app.air_quality.geocoding import lookup_location
 from app.air_quality.ingestion import AirQualityService
 from app.air_quality.router import compute_best_worst_windows, get_air_quality_service
-from app.assistant.llm_adapter import FakeLLMAdapter, LLMMessage, LLMResponse
 from app.auth.jwt import get_current_user_id
 from app.calculator.formulas import CalcResultStore, get_calc_store
 from app.planner.repository import (
@@ -67,21 +66,6 @@ class UpdateActionStatusIn(BaseModel):
 def get_shared_plan_repo() -> InMemoryPlanRepository:
     """Return shared in-memory PlanRepository."""
     return InMemoryPlanRepository()
-
-
-async def _optional_rewrite_titles(titles: list[str]) -> list[str]:
-    """Optional LLM rewrite using FakeLLMAdapter; falls back to rule titles on error."""
-    adapter = FakeLLMAdapter(
-        responses=[LLMResponse(content="\n".join(titles))],
-    )
-    try:
-        resp = await adapter.generate([LLMMessage(role="user", content="\n".join(titles))])
-        rewritten = [line.strip() for line in resp.content.splitlines() if line.strip()]
-        if len(rewritten) == len(titles):
-            return rewritten
-    except Exception:  # noqa: BLE001
-        pass
-    return titles
 
 
 def _hydrate_action(action: StoredPlanAction, store: CalcResultStore) -> PlanActionOut:
@@ -176,18 +160,17 @@ async def get_today_plan(
         city=geo.city,
     )
     rules_version, candidates = generate_candidate_actions(ctx, store=store)
-    titles = await _optional_rewrite_titles([c.title for c in candidates])
 
     stored_actions = [
         StoredPlanAction(
             id=new_action_id(),
             rule_id=c.rule_id,
             time_slot=c.time_slot,
-            title=title,
+            title=c.title,
             category=c.category,
             why_calc_id=c.why_calc_id,
         )
-        for c, title in zip(candidates, titles, strict=True)
+        for c in candidates
     ]
     plan = StoredPlan(
         plan_id=new_plan_id(),

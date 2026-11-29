@@ -1,0 +1,34 @@
+"""Shared httpx.AsyncClient lifecycle management for outbound HTTP adapters."""
+
+import httpx
+
+_shared_client: httpx.AsyncClient | None = None
+
+
+def create_shared_http_client() -> httpx.AsyncClient:
+    """Create a pooled httpx.AsyncClient with bounded timeouts and connections."""
+    return httpx.AsyncClient(
+        timeout=httpx.Timeout(10.0, connect=3.0),
+        limits=httpx.Limits(max_connections=40, max_keepalive_connections=15),
+    )
+
+
+def get_shared_http_client() -> httpx.AsyncClient:
+    """Return the shared httpx.AsyncClient, creating one if not yet initialized."""
+    global _shared_client
+    if _shared_client is None or _shared_client.is_closed:
+        _shared_client = create_shared_http_client()
+    return _shared_client
+
+
+async def init_shared_http_client() -> httpx.AsyncClient:
+    """Initialize the shared httpx.AsyncClient at application startup."""
+    return get_shared_http_client()
+
+
+async def close_shared_http_client() -> None:
+    """Close the shared httpx.AsyncClient cleanly on application shutdown."""
+    global _shared_client
+    if _shared_client is not None and not _shared_client.is_closed:
+        await _shared_client.aclose()
+    _shared_client = None

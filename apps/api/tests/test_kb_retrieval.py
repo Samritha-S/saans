@@ -174,6 +174,6 @@ def test_kb_retrieval_10_extra_off_topic_return_empty() -> None:
     retriever = HybridRetriever(doc_store, vec_store, embedder)
 
     for question in EXTRA_OFF_TOPIC_QUESTIONS:
-        assert retriever.retrieve(question, lang="en", top_k=6) == [], (
-            f"Unexpected KB hit for off-topic query: {question}"
-        )
+        assert (
+            retriever.retrieve(question, lang="en", top_k=6) == []
+        ), f"Unexpected KB hit for off-topic query: {question}"
