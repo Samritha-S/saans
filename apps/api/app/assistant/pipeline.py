@@ -410,11 +410,41 @@ def _early_fallback_events(
     ]
 
 
-async def _run_llm_pipeline_events(
+def _check_hits_and_budget(
+    *,
+    hits: list[RetrievedPassage],
+    budget_tracker: TokenBudgetTracker,
+    user_key: str,
+    is_demo: bool,
+    constants_version: str,
+    model_name: str,
+) -> list[str] | None:
+    """Return early fallback SSE events when no KB hits match or token budget is exceeded."""
+    if not hits:
+        return _early_fallback_events(
+            "I don't have verified guidance on that specific question.",
+            is_demo=is_demo,
+            constants_version=constants_version,
+            model_name=model_name,
+            extra_done={"used_fallback": True, "fallback_reason": "no_kb_hits"},
+        )
+    try:
+        budget_tracker.ensure_available(user_key, estimated_tokens=1)
+    except TokenBudgetExceededError as exc:
+        return _early_fallback_events(
+            str(exc),
+            is_demo=is_demo,
+            constants_version=constants_version,
+            model_name=model_name,
+            extra_done={"budget_exceeded": True},
+        )
+    return None
+
+
+async def build_chat_events(
     *,
     payload: ChatRequest,
-    hits: list[RetrievedPassage],
-    prepend_line: str | None,
+    retriever: HybridRetriever,
     llm: FakeLLMAdapter | GeminiLLMAdapter,
     calc_store: CalcResultStore,
     budget_tracker: TokenBudgetTracker,
@@ -423,7 +453,21 @@ async def _run_llm_pipeline_events(
     is_demo: bool,
     user_key: str,
 ) -> list[str]:
-    """Compute exposure, prompt LLM, validate output, and format SSE events."""
+    """Execute full chat pipeline and return ordered SSE event strings."""
+    early_events, prepend_line = await _run_safety_triage(payload.message, llm, is_demo)
+    if early_events is not None:
+        return early_events
+    hits = retriever.retrieve(payload.message, lang=payload.language, top_k=4)
+    fallback = _check_hits_and_budget(
+        hits=hits,
+        budget_tracker=budget_tracker,
+        user_key=user_key,
+        is_demo=is_demo,
+        constants_version=constants_version,
+        model_name=llm.model_name,
+    )
+    if fallback is not None:
+        return fallback
     city_name, calc_res = await _compute_city_exposure(payload.city, air_service, calc_store)
     draft = await _generate_draft_answer(
         payload=payload,
@@ -453,53 +497,4 @@ async def _run_llm_pipeline_events(
         is_demo=is_demo,
         constants_version=constants_version,
         model_name=llm.model_name,
-    )
-
-
-async def build_chat_events(
-    *,
-    payload: ChatRequest,
-    retriever: HybridRetriever,
-    llm: FakeLLMAdapter | GeminiLLMAdapter,
-    calc_store: CalcResultStore,
-    budget_tracker: TokenBudgetTracker,
-    air_service: AirQualityService,
-    constants_version: str,
-    is_demo: bool,
-    user_key: str,
-) -> list[str]:
-    """Execute full chat pipeline and return ordered SSE event strings."""
-    early_events, prepend_line = await _run_safety_triage(payload.message, llm, is_demo)
-    if early_events is not None:
-        return early_events
-    hits = retriever.retrieve(payload.message, lang=payload.language, top_k=4)
-    if not hits:
-        return _early_fallback_events(
-            "I don't have verified guidance on that specific question.",
-            is_demo=is_demo,
-            constants_version=constants_version,
-            model_name=llm.model_name,
-            extra_done={"used_fallback": True, "fallback_reason": "no_kb_hits"},
-        )
-    try:
-        budget_tracker.ensure_available(user_key, estimated_tokens=1)
-    except TokenBudgetExceededError as exc:
-        return _early_fallback_events(
-            str(exc),
-            is_demo=is_demo,
-            constants_version=constants_version,
-            model_name=llm.model_name,
-            extra_done={"budget_exceeded": True},
-        )
-    return await _run_llm_pipeline_events(
-        payload=payload,
-        hits=hits,
-        prepend_line=prepend_line,
-        llm=llm,
-        calc_store=calc_store,
-        budget_tracker=budget_tracker,
-        air_service=air_service,
-        constants_version=constants_version,
-        is_demo=is_demo,
-        user_key=user_key,
     )

@@ -263,9 +263,13 @@ def calc_cigarette_equivalent(
     )
 
 
-def _hours_exceeded(series: Sequence[float], threshold: float) -> int:
-    """Count hours in series strictly above threshold."""
-    return sum(1 for v in series if v > threshold)
+def _exceeded_pair(
+    baseline: Sequence[float], plan: Sequence[float], threshold: float
+) -> tuple[int, int, int]:
+    """Return (baseline_hours, plan_hours, avoided_hours) above threshold."""
+    base_h = sum(1 for v in baseline if v > threshold)
+    plan_h = sum(1 for v in plan if v > threshold)
+    return base_h, plan_h, max(0, base_h - plan_h)
 
 
 def calc_time_above_guideline_avoided(
@@ -277,24 +281,19 @@ def calc_time_above_guideline_avoided(
     """Compute hours avoided above the WHO 24-hour guideline level and Indian 24-hour standard."""
     reg = load_constants()
     who, india = reg.get("who_pm25_24h_guideline"), reg.get("india_naaqs_pm25_24h")
-    who_base, who_plan = _hours_exceeded(baseline_pm25_hours, who.value), _hours_exceeded(
-        plan_pm25_hours, who.value
-    )
-    india_base, india_plan = _hours_exceeded(baseline_pm25_hours, india.value), _hours_exceeded(
-        plan_pm25_hours, india.value
-    )
-    who_avoided, india_avoided = max(0, who_base - who_plan), max(0, india_base - india_plan)
-
+    who_b, who_p, who_av = _exceeded_pair(baseline_pm25_hours, plan_pm25_hours, who.value)
+    ind_b, ind_p, ind_av = _exceeded_pair(baseline_pm25_hours, plan_pm25_hours, india.value)
+    who_lbl = "hours above the WHO 24-hour guideline level"
     return _finalize_result(
         kind="time_above_guideline",
-        value=float(who_avoided),
+        value=float(who_av),
         unit="hours",
-        label="hours above the WHO 24-hour guideline level",
+        label=who_lbl,
         inputs={
-            "who_baseline_hours_above": who_base,
-            "who_plan_hours_above": who_plan,
-            "india_baseline_hours_above": india_base,
-            "india_plan_hours_above": india_plan,
+            "who_baseline_hours_above": who_b,
+            "who_plan_hours_above": who_p,
+            "india_baseline_hours_above": ind_b,
+            "india_plan_hours_above": ind_p,
         },
         assumptions=[
             f"WHO 24-hour guideline level: {who.value} {who.unit}",
@@ -302,9 +301,9 @@ def calc_time_above_guideline_avoided(
         ],
         used_constants=[who, india],
         metadata={
-            "who_hours_avoided": who_avoided,
-            "who_label": "hours above the WHO 24-hour guideline level",
-            "india_hours_avoided": india_avoided,
+            "who_hours_avoided": who_av,
+            "who_label": who_lbl,
+            "india_hours_avoided": ind_av,
             "india_label": "hours above the Indian 24-hour standard",
         },
         store=store,
