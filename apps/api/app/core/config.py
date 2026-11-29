@@ -12,7 +12,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "AirWise API"
+    app_name: str = "Saans API"
     app_version: str = "0.1.0"
     app_env: str = "development"
     log_level: str = "INFO"

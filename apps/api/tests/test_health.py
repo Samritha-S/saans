@@ -14,7 +14,7 @@ def test_health_endpoint_returns_ok_and_request_id() -> None:
     assert response.headers["X-Request-ID"] == "test-req-123"
     body = response.json()
     assert body["status"] == "ok"
-    assert body["service"] == "AirWise API"
+    assert body["service"] == "Saans API"
 
 
 def test_http_exception_uses_rfc7807_format() -> None:

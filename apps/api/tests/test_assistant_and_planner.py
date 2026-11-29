@@ -57,7 +57,7 @@ def test_tool_executor_and_calc_placeholder_substitution() -> None:
 def test_prompt_assets_load_with_language() -> None:
     assert PROMPT_VERSION == "2026.11.1"
     chat_prompt = load_prompt("system_chat", language="en")
-    assert "AirWise" in chat_prompt
+    assert "Saans" in chat_prompt
     assert "Reply in en" in chat_prompt
 
 

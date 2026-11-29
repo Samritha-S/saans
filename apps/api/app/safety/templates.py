@@ -2,10 +2,10 @@ FALLBACK_TEMPLATES: dict[str, str] = {
     "emergency": (
         "This sounds like a medical emergency. Please call **112** (India emergency services) "
         "or go to the nearest hospital emergency department immediately. "
-        "AirWise cannot provide emergency medical care."
+        "Saans cannot provide emergency medical care."
     ),
     "unsupported_language": (
-        "AirWise currently supports English in this preview. "
+        "Saans currently supports English in this preview. "
         "If this is an emergency, call 112 or seek immediate medical care."
     ),
     "mild_symptom": (

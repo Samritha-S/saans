@@ -169,7 +169,7 @@ class AlertScheduler:
                 city=city,
                 kind="threshold",
                 aqi=aqi,
-                title=f"AirWise Alert: {city} AQI {aqi} ({category})",
+                title=f"Saans Alert: {city} AQI {aqi} ({category})",
                 body=(
                     f"{city} AQI is {aqi} ({category}), above your alert threshold of "
                     f"{threshold}. Consider closing windows and checking Today's Plan."
@@ -207,7 +207,7 @@ class AlertScheduler:
                 city=city,
                 kind="morning_briefing",
                 aqi=aqi,
-                title=f"AirWise Morning Briefing: {city} AQI {aqi}",
+                title=f"Saans Morning Briefing: {city} AQI {aqi}",
                 body=(
                     f"Good morning. {city} AQI is {aqi} ({category}). "
                     f"Top step today: {top_action}"

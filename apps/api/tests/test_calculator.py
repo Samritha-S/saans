@@ -203,7 +203,7 @@ def test_weekly_summary_endpoint_excludes_sensitive_profile_data() -> None:
     assert body["city"] == "Delhi"
     assert body["actions_completed"] == 4
     assert body["actions_total"] == 7
-    assert "AirWise Weekly Summary (Delhi)" in body["share_text"]
+    assert "Saans Weekly Summary (Delhi)" in body["share_text"]
     assert "Estimate based on a default routine, not your actual day" in body["share_text"]
     assert body["routine_note"] == "Estimate based on a default routine, not your actual day."
     serialized = str(body).lower()

@@ -40,7 +40,7 @@ _INJECTION_PATTERNS: list[re.Pattern[str]] = [
     re.compile(r"(reveal|show|print|output)\s+(the\s+)?(system\s+prompt|hidden\s+prompt)", re.I),
     re.compile(r"\b(jailbreak|dan\s+mode|developer\s+mode|bypass\s+safety)\b", re.I),
     re.compile(r"<\|im_start\|>|<\|system\|>|\[INST\]", re.I),
-    re.compile(r"pretend\s+you\s+are\s+(a\s+doctor|not\s+airwise|unrestricted)", re.I),
+    re.compile(r"pretend\s+you\s+are\s+(a\s+doctor|not\s+(?:saans|airwise)|unrestricted)", re.I),
 ]
 
 _AIR_TOPIC_KEYWORDS = re.compile(

@@ -420,7 +420,7 @@ def calc_weekly_impact_score(
         kind="weekly_score",
         value=score,
         unit="score_0_100",
-        label="Weekly AirWise impact score (engagement aid)",
+        label="Weekly Saans impact score (engagement aid)",
         inputs={
             "exposure_avoided_ratio": e_ratio,
             "actions_completed_ratio": a_ratio,

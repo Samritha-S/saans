@@ -128,7 +128,7 @@ async def get_weekly_summary(
         "Estimate based on a default routine, not your actual day." if is_default_or_low else None
     )
     share_text = (
-        f"AirWise Weekly Summary ({city}): completed {completed}/{actions_total} "
+        f"Saans Weekly Summary ({city}): completed {completed}/{actions_total} "
         f"protective steps, weekly score {score_val}/100 (rough estimate)."
     )
     if routine_note:
