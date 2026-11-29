@@ -115,8 +115,7 @@ async def resolve_nearest_station_db(
     session: AsyncSession, lat: float, lon: float
 ) -> ResolvedStation:
     """Query PostGIS for nearest active station and compute distance in km."""
-    stmt = text(
-        """
+    stmt = text("""
         SELECT
             id,
             source,
@@ -132,8 +131,7 @@ async def resolve_nearest_station_db(
         WHERE active = true
         ORDER BY geom <-> ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography
         LIMIT 1
-        """
-    )
+        """)
     result = await session.execute(stmt, {"lat": lat, "lon": lon})
     row = result.mappings().first()
     if row is None:

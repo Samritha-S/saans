@@ -42,9 +42,7 @@ class AirReadingResult:
     warning: str | None = None
 
 
-async def retry_with_backoff[
-    T
-](
+async def retry_with_backoff[T](
     fn: Callable[..., Awaitable[T]],
     *args: Any,
     retries: int = 2,

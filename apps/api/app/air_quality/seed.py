@@ -6,8 +6,7 @@ from app.air_quality.stations import SEED_STATIONS
 
 async def seed_stations_db(session: AsyncSession) -> int:
     """Idempotently seed monitoring stations for Delhi, Lucknow, and Salem."""
-    stmt = text(
-        """
+    stmt = text("""
         INSERT INTO stations (id, source, name, geom, city, active)
         VALUES (
             :id,
@@ -18,8 +17,7 @@ async def seed_stations_db(session: AsyncSession) -> int:
             :active
         )
         ON CONFLICT (id) DO NOTHING
-        """
-    )
+        """)
     for st in SEED_STATIONS:
         await session.execute(
             stmt,
