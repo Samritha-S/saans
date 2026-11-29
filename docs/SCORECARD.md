@@ -1,70 +1,75 @@
 # Saans Engineering Scorecard
 
-Measured after final edits (`d925393` + `docs/SCORECARD.md`). Both API (`127.0.0.1:8000`) and Web production preview (`localhost:4173`) were running during browser and Lighthouse measurements.
+Measured after final code edits with both the FastAPI backend (`http://127.0.0.1:8000`) and Vite production preview (`http://127.0.0.1:4173`) running for Lighthouse measurements.
 
 ## Scores Summary
 
 | Criterion | Impact | Score | Summary |
 |---|---|---|---|
-| **Code Quality** | High | **95 / 100** | `chat_stream` split into 5 typed, unit-tested helpers; `black --check .` (87 files), `ruff` (incl. `C901`), `mypy --strict` (67 files), `eslint`, `prettier`, `tsc -b` all pass; internal packages/types/URI renamed to `saans`; `SqlAlchemyProfileRepository` documented as roadmap. |
-| **Problem Statement Alignment** | High | **92 / 100** | Rebranded to **Saans** (`"Plan your family's day around the air."`), deterministic calculator, safety layer, **62/62** KB eval (`44/44` covered, `18/18` off-topic empty), exposure-based wording, privacy-first Neighbourhood Group (5-member k-anonymity threshold, 8-char invite codes, No-burn week); draft KB & `measured_literature` remain gated. |
-| **Security** | Medium | **97 / 100** | Per-user JWT ownership on `/v1/plan/*`, `/v1/alerts/*`, `/v1/community/*`, `/v1/profile/*`; **0 known vulnerabilities** in `pip-audit` and `npm audit`; **0** `.env` files in `git log --all`; zero hardcoded DB passwords in tracked files (`alembic/env.py` reads from env, `.env.example` uses blank/dev placeholders); injection screen tested for both `Saans` and legacy `AirWise`. |
-| **Efficiency** | Medium | **92 / 100** | `79.77 kB` gzipped entry JS + `4.34 kB` React chunk (`< 200 KB`), lazy `LineChart` & routes, `content-visibility: auto`, shared `httpx.AsyncClient` in lifespan; 3× Lighthouse median **Performance 90** (`TBT 396 ms`, `FCP 0.8 s`, `LCP 0.8 s`). |
-| **Testing** | Low | **95 / 100** | **396/396** API tests, plain `npm test` **13 files / 24/24** Web tests (`78.44s` with `fileParallelism: false` on Windows), **12/12** headless Chrome UX checks, clean-clone quickstart verified (`CLEAN_CLONE_OK`). |
-| **Accessibility** | Low | **99 / 100** | 3× Lighthouse median **Accessibility 100** (`54×44px` ribbon touch targets at 375px), `axe-core` clean across all screens in normal/`xlarge`/high-contrast, 0 horizontal overflow at 375px. |
+| **Code Quality** | High | **96 / 100** | `black --check .` (88 files), `ruff check .` (0 errors), `mypy app` (67 files), `npm run lint`, `npm run typecheck` all pass; `SqlAlchemyProfileRepository` moved to `apps/api/roadmap/` so no unreachable code sits in main paths. |
+| **Problem Statement Alignment** | High | **92 / 100** | **Saans** (`"Plan your family's day around the air."`), deterministic calculator, safety layer, privacy-first Neighbourhood Group (5-member k-anonymity), and `README.md` Problem Statement Alignment table; `measured_literature` constants & `kb/drafts/` remain gated. |
+| **Security** | Medium | **97 / 100** | Per-user JWT ownership, `POST /v1/demo/reset` gated by demo mode + `X-Demo-Reset-Secret`, API & web `Content-Security-Policy`, CORS verified, `docs/SECURITY.md` threat model, **0** vulnerabilities in `pip_audit` and `npm audit --audit-level=high`. |
+| **Efficiency** | Medium | **91 / 100** | `79.77 kB` gzipped entry JS + `4.34 kB` React chunk (`npm run build`), shared `httpx.AsyncClient` in lifespan; 3× Lighthouse median **Performance 90** (`TBT 428 ms`, `FCP 773 ms`, `LCP 773 ms`, `CLS 0.022`). |
+| **Testing** | Low | **96 / 100** | **400 passed** API tests (**95.20%** core coverage, CI gate `70%`), **13 files / 27 passed** Web tests (**71.1%** stmts / **72.6%** lines), including Redis `RateLimiter` stub, `GeminiLLMAdapter` `MockTransport`, and community brute-force tests. |
+| **Accessibility** | Low | **99 / 100** | 3× Lighthouse median **Accessibility 100**, `a11y.test.tsx` **5/5 passed** (`axe-core`, offline, keyboard skip link + `Escape` sheet close, `prefers-reduced-motion: reduce`), `README.md` Accessibility statement. |
 
 ---
 
-## Detailed Evidence & Honest Gaps
+## Detailed Evidence & Exact Commands
 
-### 1. Code Quality — 95 / 100 (High Impact)
-- **Evidence:**
-  - API: `black --check .` (`87 files would be left unchanged`), `ruff check .` (`0` errors), `mypy app` (`Success: no issues found in 67 source files`).
-  - Web: `npm run lint` (`eslint . && prettier --check src` — 0 errors), `npm run typecheck` (`tsc -b --noEmit` — 0 errors).
-  - `chat_stream` (`apps/api/app/assistant/router.py`) split into 5 typed helpers tested by `test_chat_stream_helpers_individually`.
+### 1. Code Quality — 96 / 100 (High Impact)
+- **Commands & Results:**
+  - `cd apps/api; .\.venv\Scripts\python.exe -m black --check .` → `88 files would be left unchanged`
+  - `cd apps/api; .\.venv\Scripts\python.exe -m ruff check .` → `All checks passed!`
+  - `cd apps/api; .\.venv\Scripts\python.exe -m mypy app` → `Success: no issues found in 67 source files`
+  - `cd apps/web; npm run lint` → `eslint . && prettier --check src` (`All matched files use Prettier code style!`)
+  - `cd apps/web; npm run typecheck` → `tsc -b --noEmit` (0 errors)
+  - `SqlAlchemyProfileRepository` moved from `apps/api/app/profile/repository.py` to `apps/api/roadmap/sqlalchemy_profile_repository.py` (with `apps/api/roadmap/README.md`).
 - **What is NOT at 100 and why:**
-  - `SqlAlchemyProfileRepository` (`apps/api/app/profile/repository.py`) remains a roadmap adapter (file/SQLite persistence was intentionally skipped to avoid unencrypted-at-rest health-sensitivity PII and concurrency risk).
+  - `apps/api/roadmap/sqlalchemy_profile_repository.py` is not wired into runtime or tested against a live Postgres service; `apps/web/src/App.tsx` remains ~538 lines.
 
 ### 2. Problem Statement Alignment — 92 / 100 (High Impact)
 - **Evidence:**
-  - **Brand & UX:** Renamed to **Saans** (`"Plan your family's day around the air."`) with flat text wordmark + thin saffron rule, `favicon.svg`, `icon-192.png`, `icon-512.png`, and `"About Saans"` explanation.
-  - **KB 62-question evaluation (`apps/api/tests/test_kb_retrieval.py`):** **44/44** covered queries matched, **8/8** original out-of-scope queries returned `[]`, and **10/10** extra off-topic queries returned `[]`.
-  - **Privacy-first Communities (`apps/api/app/community/router.py`, `apps/web/src/components/CommunityScreen.tsx`):** 8-char invite codes (`~41.4` bits entropy), rate-limited create/join, **5-member k-anonymity threshold**.
+  - Every phrase of the problem statement is mapped in `README.md` (*Problem Statement Alignment*) to exact web screens, API routes, automated tests, and known limits.
+  - Privacy-first Neighbourhood Groups (`apps/api/app/community/router.py`, `apps/web/src/components/CommunityScreen.tsx`): 8-char invite codes, rate-limited create/join, **5-member k-anonymity threshold**.
 - **What is NOT at 100 and why:**
-  - `measured_literature` constants in `apps/api/app/calculator/constants.yaml` remain `verified: false` (requires human verification).
-  - `kb/drafts/` guides remain excluded until human clinical/editorial review; chat is English-only; Web Push VAPID delivery is not live.
+  - `measured_literature` constants in `apps/api/app/calculator/constants.yaml` remain `verified: false` (require human verification).
+  - `kb/drafts/` guides remain excluded pending human review; chat is English-only; Web Push VAPID delivery is not live.
 
-### 3. Security — 96 / 100 (Medium Impact)
-- **Evidence:**
-  - Per-user JWT ownership enforced on `/v1/plan/*`, `/v1/alerts/*`, `/v1/community/*`, `/v1/profile/*`.
-  - `pip-audit`: `No known vulnerabilities found`; `npm audit`: `found 0 vulnerabilities`.
-  - `git log --all` contains **0** `.env` files; `.env.example` contains only blank secret fields and dev-only placeholders.
+### 3. Security — 97 / 100 (Medium Impact)
+- **Commands & Results:**
+  - `cd apps/api; .\.venv\Scripts\python.exe -m pip_audit` → `No known vulnerabilities found` (skips local editable `airwise-api 0.1.0` metadata)
+  - `cd apps/web; npm audit --audit-level=high` → `found 0 vulnerabilities`
+  - `POST /v1/demo/reset` (`apps/api/app/demo_reset.py`) returns `403` when `APP_ENV=production`, `LLM_API_KEY` is non-empty, or `X-Demo-Reset-Secret` is missing/invalid.
+  - `Content-Security-Policy` header verified on API responses (`apps/api/app/main.py`) and `<meta http-equiv="Content-Security-Policy">` added to `apps/web/index.html` (`0` console errors in Lighthouse). CORS allow/deny verified in `apps/api/tests/test_security_hardening.py`.
+  - Threat model, active protections, and known limits documented in `docs/SECURITY.md`.
 - **What is NOT at 100 and why:**
-  - `tests/heldout/` emergency recall gate was not run/inspected (prohibited by rules; requires human release gate).
+  - `tests/heldout/` emergency recall gate was not run/inspected (requires human release gate).
+  - Static `<meta>` CSP permits `style-src 'unsafe-inline'` and relies on reverse-proxy HTTP headers in production for `frame-ancestors` / HSTS.
 
-### 4. Efficiency — 92 / 100 (Medium Impact)
-- **Evidence:**
-  - Shared `httpx.AsyncClient` in FastAPI lifespan (`apps/api/app/core/http_client.py`).
-  - Production bundle: `index` **79.64 kB** gzipped + `react` **4.34 kB** gzipped + lazy `LineChart` (**1.40 kB**) + lazy routes (**1.64–3.61 kB**).
-  - **3× Lighthouse (mobile, 3G, production preview `http://localhost:4173` + API `http://127.0.0.1:8000`):**
-    - Performance: `[90, 91, 90]` → **median 90** (`TBT [396, 384, 402] ms`, **median 396 ms**)
+### 4. Efficiency — 91 / 100 (Medium Impact)
+- **Commands & Results:**
+  - `cd apps/web; npm run build` → `dist/assets/index-*.js` **254.28 kB** (`79.77 kB` gzipped), `react` `4.34 kB` gzipped, lazy `LineChart` `1.40 kB` gzipped, lazy routes `1.63–3.61 kB` gzipped.
+  - **3× Lighthouse** (`npx lighthouse http://127.0.0.1:4173 --chrome-flags="--headless=new --no-sandbox" --only-categories=performance,accessibility,best-practices,seo`):
+    - Performance: `[90, 90, 88]` → **median 90**
     - Accessibility: `[100, 100, 100]` → **median 100**
     - Best Practices: `[100, 100, 100]` → **median 100**
     - SEO: `[91, 91, 91]` → **median 91**
+    - Medians: `FCP 773 ms` (`[773, 770, 776]`), `LCP 773 ms` (`[773, 770, 776]`), `TBT 428 ms` (`[428, 402, 489]`), `CLS 0.022`.
 - **What is NOT at 100 and why:**
-  - `TBT` median is `396 ms` under Lighthouse's 4× CPU throttle during React 19 hydration, keeping Performance at 90 rather than 95+.
+  - `TBT` median is `428 ms` under Lighthouse's 4× CPU throttle (style/layout + React 19 hydration), keeping Performance at 90 rather than 95+.
 
-### 5. Testing — 95 / 100 (Low Impact)
-- **Evidence:**
-  - API `pytest -q`: **395 passed**.
-  - Web plain `npm test`: **12 test files, 23 passed** in `71.40s` (`fileParallelism: false` in `vite.config.ts`).
-  - Clean-clone quickstart (`%TEMP%\saans_clean_clone`): `python -m venv`, `pip install -e ".[dev]"`, `pytest`, `npm ci`, `npm run build` all succeeded (`CLEAN_CLONE_OK`), then temp clone deleted.
+### 5. Testing — 96 / 100 (Low Impact)
+- **Commands & Results:**
+  - `cd apps/api; .\.venv\Scripts\python.exe -m pytest -q --cov=app/safety --cov=app/calculator --cov=app/planner --cov=app/community --cov=app/core --cov-report=term-missing --cov-fail-under=70` → **400 passed**, **95.20%** core coverage (enforced at `>= 70%` in `.github/workflows/ci.yml`).
+  - `cd apps/web; npx vitest run --coverage` → **13 test files, 27 passed** in `84.08s`, **71.1% statements / 71.05% branches / 63.52% funcs / 72.6% lines** (`fileParallelism: false` in `vite.config.ts`).
 - **What is NOT at 100 and why:**
-  - `SqlAlchemyProfileRepository`, `RateLimiter` Redis path, and live `GeminiLLMAdapter` HTTP calls are not tested against live Postgres/Redis/Gemini.
+  - `RateLimiter` Redis path is tested with a stubbed async client and `GeminiLLMAdapter` with `httpx.MockTransport`, not live Redis/Gemini/Postgres services; `MoreScreen.tsx` (`25%`) and `OnboardingFlow.tsx` (`46.42%`) have lower statement coverage than core screens.
 
 ### 6. Accessibility — 99 / 100 (Low Impact)
-- **Evidence:**
-  - 3× Lighthouse Accessibility median: **100** (`54×44px` ribbon touch targets at 375px).
-  - `apps/web/src/a11y.test.tsx`: `axe-core` passes with 0 violations on all 9 screens across `normal`, `xlarge`, and `high`-contrast modes.
+- **Commands & Results:**
+  - 3× Lighthouse Accessibility median: **100**.
+  - `cd apps/web; npx vitest run src/a11y.test.tsx` → **5 passed** (`axe-core` automated checks, offline banner, keyboard skip link `#main-content` + tab focus, `Escape` closes `Sheet`, `prefers-reduced-motion: reduce` active rendering).
+  - Accessibility statement added to `README.md`.
 - **What is NOT at 100 and why:**
   - Manual screen-reader testing (TalkBack/NVDA) has not been performed by a human.

@@ -1,5 +1,7 @@
 """Shared httpx.AsyncClient lifecycle management for outbound HTTP adapters."""
 
+import contextlib
+
 import httpx
 
 _shared_client: httpx.AsyncClient | None = None
@@ -29,6 +31,8 @@ async def init_shared_http_client() -> httpx.AsyncClient:
 async def close_shared_http_client() -> None:
     """Close the shared httpx.AsyncClient cleanly on application shutdown."""
     global _shared_client
-    if _shared_client is not None and not _shared_client.is_closed:
-        await _shared_client.aclose()
+    client = _shared_client
     _shared_client = None
+    if client is not None and not client.is_closed:
+        with contextlib.suppress(RuntimeError):
+            await client.aclose()

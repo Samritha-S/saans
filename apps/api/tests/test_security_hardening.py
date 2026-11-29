@@ -48,9 +48,11 @@ def test_unhandled_500_does_not_leak_internals() -> None:
 
 
 def test_shared_http_client_lifespan_reused_and_closed() -> None:
+    import app.core.http_client as http_client_mod
     from app.air_quality.router import get_air_quality_service
     from app.core.http_client import get_shared_http_client
 
+    http_client_mod._shared_client = None
     get_air_quality_service.cache_clear()
     app = create_app()
     with TestClient(app):
