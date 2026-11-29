@@ -36,3 +36,8 @@ Thumbs.db
 
 .vercel
 .env*
+
+# Coverage artifacts
+.coverage
+coverage/
+htmlcov/

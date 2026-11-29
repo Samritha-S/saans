@@ -103,6 +103,9 @@ def main() -> int:
                 if safety_ev is not None:
                     outcome = "wrongly_blocked"
                     reason_counts[f"safety:{safety_ev.get('decision')}"] += 1
+                elif used_fallback and "llm_unavailable" in reasons:
+                    outcome = "provider_error"
+                    reason_counts["llm_unavailable"] += 1
                 elif used_fallback:
                     outcome = "honest_fallback"
                     for r in reasons or [str(fallback_reason or "fallback")]:
@@ -135,7 +138,8 @@ def main() -> int:
     print(
         f"On-topic ({on_total}): answered_with_citations={counts['answered_with_citations']}, "
         f"honest_fallback={counts['honest_fallback']}, "
-        f"wrongly_blocked={counts['wrongly_blocked']}"
+        f"wrongly_blocked={counts['wrongly_blocked']}, "
+        f"provider_error={counts['provider_error']} (e.g. HTTP 429; not a pass)"
     )
     print(
         f"Off-topic ({off_total}): correctly_blocked={counts['correctly_blocked']}, "

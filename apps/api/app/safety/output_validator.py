@@ -137,6 +137,13 @@ def _extract_citation_ids(text: str) -> list[str]:
     return [m.group(1) or m.group(2) for m in _CITATION_RE.finditer(text)]
 
 
+_EXPOSURE_CONTEXT_RE = re.compile(r"\bexposure\b", re.I)
+
+
+def _split_sentences(text: str) -> list[str]:
+    return [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s.strip()]
+
+
 def _normalize_citations(
     text: str,
     declared_map: dict[str, str],
@@ -175,6 +182,15 @@ def validate_output(
         if calc_id not in valid_calc_ids:
             reasons.append(f"unknown_calc_id:{calc_id}")
 
+    # A calculator value may only appear in a sentence about exposure, so it can
+    # never be attached to an unrelated figure (particle size, deaths, years).
+    for sentence in _split_sentences(text):
+        if _PLACEHOLDER_RE.search(sentence) and not _EXPOSURE_CONTEXT_RE.search(
+            sentence
+        ):
+            for calc_id in _PLACEHOLDER_RE.findall(sentence):
+                reasons.append(f"misplaced_calc:{calc_id}")
+
     for num_str in _NUM_WITH_UNIT_RE.findall(text):
         if num_str not in context_numbers:
             reasons.append(f"unprovenanced_number:{num_str}")
@@ -193,9 +209,7 @@ def validate_output(
             valid_cits.append(canonical)
 
     if _HEALTH_CLAIM_RE.search(text):
-        sentences = [
-            s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s.strip()
-        ]
+        sentences = _split_sentences(text)
         has_uncited_health_sentence = False
         for sentence in sentences or [text]:
             if _HEALTH_CLAIM_RE.search(sentence):
@@ -239,11 +253,7 @@ def _prune_unsupported_sentences(
     retrieved_passage_ids: set[str],
 ) -> DraftAnswer | None:
     """Drop sentences with missing/invalid citations; return None if nothing supported remains."""
-    sentences = [
-        s.strip()
-        for s in re.split(r"(?<=[.!?])\s+", draft.answer_markdown.strip())
-        if s.strip()
-    ]
+    sentences = _split_sentences(draft.answer_markdown)
     if len(sentences) <= 1:
         return None
 
@@ -252,6 +262,10 @@ def _prune_unsupported_sentences(
     has_supported_citation = False
 
     for sentence in sentences:
+        if _PLACEHOLDER_RE.search(sentence) and not _EXPOSURE_CONTEXT_RE.search(
+            sentence
+        ):
+            continue
         cids = _extract_citation_ids(sentence)
         resolved = [
             _resolve_citation_token(cid, declared_map, retrieved_passage_ids)
@@ -300,7 +314,9 @@ def validate_with_retry_or_fallback(
         return first
 
     only_citation_issues = all(
-        r == "missing_citation_for_health_claim" or r.startswith("invalid_citation:")
+        r == "missing_citation_for_health_claim"
+        or r.startswith("invalid_citation:")
+        or r.startswith("misplaced_calc:")
         for r in first.reasons
     )
     if only_citation_issues:

@@ -238,3 +238,40 @@ def test_output_validator_accepts_equivalent_markers_and_prunes_unsupported_sent
     assert "who_ambient_air" not in (pruned.final_text or "")
     assert "PM2.5 raises respiratory risk [^c1]." in (pruned.final_text or "")
     assert "Ozone also causes severe asthma" not in (pruned.final_text or "")
+
+
+def test_output_validator_drops_calc_value_attached_to_unrelated_figure() -> None:
+    calc_res = calc_time_weighted_exposure(
+        [MicroenvironmentSegment(name="indoor", pm25=50.0, hours=24.0, activity="rest")]
+    )
+    misplaced_only = DraftAnswer(
+        answer_markdown=f"PM2.5 particles are smaller than {{{{calc:{calc_res.calc_id}}}}} [^c1].",
+        citations=[{"id": "c1", "kb_chunk_id": "epa_pm_basics_c0"}],
+        language="en",
+    )
+    vr = validate_against_fixtures(
+        misplaced_only,
+        calc_ids=[calc_res.calc_id],
+        context_numbers=[],
+        passage_ids=["epa_pm_basics_c0"],
+    )
+    assert vr.valid is False
+    assert f"misplaced_calc:{calc_res.calc_id}" in vr.reasons
+
+    mixed = DraftAnswer(
+        answer_markdown=(
+            "Fine particles can reach deep into the lungs [^c1]. "
+            f"About {{{{calc:{calc_res.calc_id}}}}} deaths were reported."
+        ),
+        citations=[{"id": "c1", "kb_chunk_id": "epa_pm_basics_c0"}],
+        language="en",
+    )
+    pruned = validate_with_retry_or_fallback(
+        mixed,
+        valid_calc_ids={calc_res.calc_id},
+        context_numbers=set(),
+        retrieved_passage_ids={"epa_pm_basics_c0"},
+    )
+    assert pruned.valid is True
+    assert "calc:" not in (pruned.final_text or "")
+    assert "deep into the lungs [^c1]." in (pruned.final_text or "")
